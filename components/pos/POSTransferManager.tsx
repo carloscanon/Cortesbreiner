@@ -813,7 +813,7 @@ export default function POSTransferManager({
 
     setIsProcessingReceipt(true);
     try {
-      const destWhId = originWarehouseId || selectedReceiveTransfer.warehouse_dest_id;
+      const destWhId = selectedReceiveTransfer.warehouse_dest_id || originWarehouseId;
       const destStoreId = originStoreId;
 
       // 1. Actualizar estado del traslado

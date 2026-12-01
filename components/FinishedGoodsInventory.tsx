@@ -197,25 +197,74 @@ export default function FinishedGoodsInventory() {
     const items = tx.finished_goods_transfer_items || [];
     const totalUnits = items.reduce((acc: number, it: any) => acc + (Number(it.cantidad) || 0), 0);
 
-    const itemsHtml = items.map((it: any, index: number) => {
-      const prodName = it.resolved_display_name || it.products?.nombre_producto || 'Prenda';
-      const refCode = it.products?.codigo_referencia || 'N/A';
-      const sizeCode = it.sizes?.codigo_talla || 'N/A';
-      const barcodesList = (it.barcodes || []).join(', ') || 'N/A';
+    // Agrupar jerárquicamente: Prenda -> Color -> Talla (estilo Tabla Dinámica de la imagen)
+    const grouped: Record<string, { total: number; colors: Record<string, { total: number; sizes: Record<string, number> }> }> = {};
 
-      return `
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 10px 12px; text-align: center; font-weight: bold; color: #64748b;">${index + 1}</td>
-          <td style="padding: 10px 12px;">
-            <strong style="color: #0f172a; font-size: 14px;">${prodName}</strong><br/>
-            <span style="font-size: 11px; color: #64748b;">Ref: ${refCode}</span>
-          </td>
-          <td style="padding: 10px 12px; text-align: center;"><span style="background-color: #f1f5f9; padding: 3px 8px; border-radius: 6px; font-weight: 800; font-size: 12px;">${sizeCode}</span></td>
-          <td style="padding: 10px 12px; text-align: right; font-weight: 900; color: #0f172a; font-size: 14px;">${it.cantidad}</td>
-          <td style="padding: 10px 12px; font-size: 10px; color: #475569; max-width: 200px; word-break: break-all;">${barcodesList}</td>
-        </tr>
-      `;
-    }).join('');
+    items.forEach((it: any) => {
+      // Si el ítem tiene desglose real por códigos de barras (ej. SM y LXL mezclados en el mismo ítem), usar ese desglose exacto
+      if (Array.isArray(it.resolved_garments_breakdown) && it.resolved_garments_breakdown.length > 0) {
+        it.resolved_garments_breakdown.forEach((b: any) => {
+          const prodName = b.reference_name || it.resolved_display_name || it.products?.nombre_producto || 'Prenda';
+          const colorName = b.color_name || it.resolved_color_name || it.colors?.nombre_color || 'Estándar';
+          const sizeCode = b.size_code || it.resolved_size_code || it.sizes?.codigo_talla || 'ST';
+          const qty = Number(b.cantidad) || 0;
+
+          if (!grouped[prodName]) grouped[prodName] = { total: 0, colors: {} };
+          grouped[prodName].total += qty;
+          if (!grouped[prodName].colors[colorName]) grouped[prodName].colors[colorName] = { total: 0, sizes: {} };
+          grouped[prodName].colors[colorName].total += qty;
+          grouped[prodName].colors[colorName].sizes[sizeCode] = (grouped[prodName].colors[colorName].sizes[sizeCode] || 0) + qty;
+        });
+      } else {
+        const prodName = it.resolved_display_name || it.products?.nombre_producto || it.products?.codigo_referencia || 'Prenda';
+        const colorName = it.resolved_color_name || it.colors?.nombre_color || 'Estándar';
+        const sizeCode = it.resolved_size_code || it.sizes?.codigo_talla || 'ST';
+        const qty = Number(it.cantidad) || 0;
+
+        if (!grouped[prodName]) grouped[prodName] = { total: 0, colors: {} };
+        grouped[prodName].total += qty;
+
+        if (!grouped[prodName].colors[colorName]) grouped[prodName].colors[colorName] = { total: 0, sizes: {} };
+        grouped[prodName].colors[colorName].total += qty;
+
+        grouped[prodName].colors[colorName].sizes[sizeCode] = (grouped[prodName].colors[colorName].sizes[sizeCode] || 0) + qty;
+      }
+    });
+
+    const itemsHtml = Object.entries(grouped)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([prodName, prodData]) => {
+        const prodRow = `
+          <tr style="background-color: #f1f5f9; border-top: 1.5px solid #94a3b8; border-bottom: 1px solid #cbd5e1;">
+            <td style="padding: 7px 12px; font-weight: 900; color: #0f172a; font-size: 13px;">${prodName}</td>
+            <td style="padding: 7px 12px; text-align: right; font-weight: 900; color: #0f172a; font-size: 13px;">${prodData.total}</td>
+          </tr>
+        `;
+
+        const colorRows = Object.entries(prodData.colors)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([colorName, colorData]) => {
+            const cRow = `
+              <tr style="border-bottom: 1px solid #f1f5f9;">
+                <td style="padding: 5px 12px 5px 28px; font-weight: 800; color: #1e293b; font-size: 12px;">${colorName}</td>
+                <td style="padding: 5px 12px; text-align: right; font-weight: 800; color: #1e293b; font-size: 12px;">${colorData.total}</td>
+              </tr>
+            `;
+
+            const sizeRows = Object.entries(colorData.sizes)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([sizeCode, sizeQty]) => `
+                <tr style="border-bottom: 1px solid #f8fafc;">
+                  <td style="padding: 4px 12px 4px 48px; font-weight: 500; color: #475569; font-size: 11.5px;">${sizeCode}</td>
+                  <td style="padding: 4px 12px; text-align: right; font-weight: 600; color: #334155; font-size: 11.5px;">${sizeQty}</td>
+                </tr>
+              `).join('');
+
+            return cRow + sizeRows;
+          }).join('');
+
+        return prodRow + colorRows;
+      }).join('');
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -401,16 +450,19 @@ export default function FinishedGoodsInventory() {
             <table>
               <thead>
                 <tr>
-                  <th style="text-align: center;">#</th>
-                  <th style="text-align: left;">Producto / Referencia</th>
-                  <th style="text-align: center;">Talla</th>
+                  <th style="text-align: left;">Prenda / Color / Talla</th>
                   <th style="text-align: right;">Cantidad</th>
-                  <th style="text-align: left;">Códigos Únicos (Stickers)</th>
                 </tr>
               </thead>
               <tbody>
                 ${itemsHtml}
               </tbody>
+              <tfoot>
+                <tr style="background-color: #e2e8f0; border-top: 2px solid #0f172a;">
+                  <td style="padding: 10px 12px; font-weight: 900; color: #0f172a; font-size: 13px;">Total general</td>
+                  <td style="padding: 10px 12px; text-align: right; font-weight: 950; color: #0f172a; font-size: 15px;">${totalUnits}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
 
@@ -2507,82 +2559,110 @@ export default function FinishedGoodsInventory() {
           warehouse_dest:warehouses!finished_goods_kardex_warehouse_dest_id_fkey (nombre_bodega)
         `)
         .order('created_at', { ascending: false })
-        .limit(250);
+        .limit(150);
 
       if (error) throw error;
       setKardex(data || []);
-    } catch (err) {
-      console.error('Error fetching kardex:', err);
+    } catch (err: any) {
+      console.warn('Aviso al cargar kardex:', err?.message || err);
     }
   };
 
   const fetchTransfers = async () => {
     try {
-      const data = await fetchAllPages(
-        supabase
-          .from('finished_goods_transfers')
-          .select(`
+      const { data, error } = await supabase
+        .from('finished_goods_transfers')
+        .select(`
+          *,
+          orig:warehouses!finished_goods_transfers_warehouse_orig_id_fkey (nombre_bodega),
+          dest:warehouses!finished_goods_transfers_warehouse_dest_id_fkey (nombre_bodega),
+          finished_goods_transfer_items (
             *,
-            orig:warehouses!finished_goods_transfers_warehouse_orig_id_fkey (nombre_bodega),
-            dest:warehouses!finished_goods_transfers_warehouse_dest_id_fkey (nombre_bodega),
-            finished_goods_transfer_items (
-              *,
-              products (nombre_producto, codigo_referencia),
-              colors (nombre_color),
-              sizes (codigo_talla)
-            )
-          `)
-          .order('created_at', { ascending: false }),
-        20000
-      );
+            products (nombre_producto, codigo_referencia),
+            colors (nombre_color),
+            sizes (codigo_talla)
+          )
+        `)
+        .order('created_at', { ascending: false })
+        .limit(300);
 
-      // Extract all barcodes across items to fetch exact reference names from individual_garments
-      const allBarcodesSet = new Set<string>();
-      (data || []).forEach((tx: any) => {
+      if (error) throw error;
+
+      // Para que cargue al instante, solo resolvemos barcodes de los 25 traslados más recientes en paralelo
+      const recentBarcodesSet = new Set<string>();
+      (data || []).slice(0, 25).forEach((tx: any) => {
         (tx.finished_goods_transfer_items || []).forEach((it: any) => {
           if (it.barcodes && Array.isArray(it.barcodes)) {
             it.barcodes.forEach((bc: string) => {
-              if (bc) allBarcodesSet.add(String(bc).trim());
+              if (bc) recentBarcodesSet.add(String(bc).trim());
             });
           }
         });
       });
-      const allBarcodes = Array.from(allBarcodesSet);
+      const allBarcodes = Array.from(recentBarcodesSet);
 
       let barcodeGarmentMap: Record<string, string> = {};
+      let barcodeColorMap: Record<string, string> = {};
+      let barcodeSizeMap: Record<string, string> = {};
       if (allBarcodes.length > 0) {
+        const chunks: string[][] = [];
         for (let i = 0; i < allBarcodes.length; i += 300) {
-          const chunk = allBarcodes.slice(i, i + 300);
-          const { data: garments } = await supabase
-            .from('individual_garments')
-            .select('barcode, reference_name')
-            .in('barcode', chunk);
-          
+          chunks.push(allBarcodes.slice(i, i + 300));
+        }
+        const results = await Promise.all(
+          chunks.map(chunk =>
+            supabase
+              .from('individual_garments')
+              .select('barcode, reference_name, color_name, size_code')
+              .in('barcode', chunk)
+          )
+        );
+        results.forEach(({ data: garments }) => {
           (garments || []).forEach((g: any) => {
-            if (g.barcode && g.reference_name) {
-              barcodeGarmentMap[g.barcode.trim().toUpperCase()] = g.reference_name;
+            if (g.barcode) {
+              const key = g.barcode.trim().toUpperCase();
+              if (g.reference_name) barcodeGarmentMap[key] = g.reference_name;
+              if (g.color_name) barcodeColorMap[key] = g.color_name;
+              if (g.size_code) barcodeSizeMap[key] = g.size_code;
             }
           });
-        }
+        });
       }
 
-      // Attach exact reference_name to transfer items if products.nombre_producto is missing or generic
+      // Attach exact reference_name, color_name, size_code to transfer items
       const enrichedTransfers = (data || []).map((tx: any) => ({
         ...tx,
         finished_goods_transfer_items: (tx.finished_goods_transfer_items || []).map((it: any) => {
           let resolvedName = it.products?.nombre_producto;
+          let resolvedColor = it.colors?.nombre_color;
+          let resolvedSize = it.sizes?.codigo_talla;
+          const breakdownMap = new Map<string, { reference_name: string; color_name: string; size_code: string; cantidad: number }>();
+
           if (it.barcodes && it.barcodes.length > 0) {
-            for (const bc of it.barcodes) {
-              const matchedRef = barcodeGarmentMap[bc.trim().toUpperCase()];
-              if (matchedRef) {
-                resolvedName = matchedRef;
-                break;
+            it.barcodes.forEach((bc: string) => {
+              const bcKey = String(bc || '').trim().toUpperCase();
+              const bRef = barcodeGarmentMap[bcKey] || it.products?.nombre_producto || it.products?.codigo_referencia || 'Prenda';
+              const bCol = barcodeColorMap[bcKey] || it.colors?.nombre_color || 'Estándar';
+              const bSz = barcodeSizeMap[bcKey] || it.sizes?.codigo_talla || 'ST';
+
+              if (!resolvedName && barcodeGarmentMap[bcKey]) resolvedName = barcodeGarmentMap[bcKey];
+              if (barcodeColorMap[bcKey]) resolvedColor = barcodeColorMap[bcKey];
+              if (barcodeSizeMap[bcKey]) resolvedSize = barcodeSizeMap[bcKey];
+
+              const bKey = `${bRef}__${bCol}__${bSz}`;
+              if (!breakdownMap.has(bKey)) {
+                breakdownMap.set(bKey, { reference_name: bRef, color_name: bCol, size_code: bSz, cantidad: 0 });
               }
-            }
+              breakdownMap.get(bKey)!.cantidad += 1;
+            });
           }
+
           return {
             ...it,
-            resolved_display_name: resolvedName || it.products?.nombre_producto || it.products?.codigo_referencia || 'Prenda Única / Lote Histórico'
+            resolved_display_name: resolvedName || it.products?.nombre_producto || it.products?.codigo_referencia || 'Prenda Única / Lote Histórico',
+            resolved_color_name: resolvedColor || it.colors?.nombre_color || 'Estándar',
+            resolved_size_code: resolvedSize || it.sizes?.codigo_talla || 'ST',
+            resolved_garments_breakdown: Array.from(breakdownMap.values())
           };
         })
       }));
@@ -3556,7 +3636,7 @@ export default function FinishedGoodsInventory() {
           { id: 'item_locator', label: 'Localizador de Prenda', badge: null },
           ...(isSuperAdmin ? [{ id: 'reference_locator', label: 'Categorías (SuperAdmin)', badge: '🔒' }] : []),
           ...(isSuperAdmin ? [{ id: 'kardex', label: 'Kardex Historial (SuperAdmin)', badge: '🔒' }] : []),
-          { id: 'transfers', label: 'En Tránsito', badge: transfers.filter(t => t.estado === 'Pendiente').length > 0 ? `${transfers.filter(t => t.estado === 'Pendiente').length}` : null },
+          { id: 'transfers', label: 'Traslados', badge: transfers.filter(t => t.estado === 'Pendiente').length > 0 ? `${transfers.filter(t => t.estado === 'Pendiente').length}` : null },
           { id: 'historical_inventory', label: 'Inventario Histórico', badge: null }
         ].map(t => (
           <button
@@ -7637,24 +7717,11 @@ export default function FinishedGoodsInventory() {
                         <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                           <td style={{ padding: '0.75rem 1rem' }}>
                             {item.barcodes && item.barcodes.length > 0 ? (
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', maxWidth: '280px' }}>
-                                {item.barcodes.map((bc: string) => (
-                                  <span key={bc} style={{
-                                    fontFamily: 'monospace',
-                                    fontSize: '0.75rem',
-                                    backgroundColor: '#eff6ff',
-                                    color: '#1d4ed8',
-                                    border: '1.5px solid #93c5fd',
-                                    padding: '0.15rem 0.5rem',
-                                    borderRadius: '6px',
-                                    fontWeight: '900'
-                                  }}>
-                                    🏷️ {bc}
-                                  </span>
-                                ))}
-                              </div>
+                              <span style={{ color: '#475569', fontWeight: '700', fontSize: '0.78rem' }}>
+                                {item.barcodes.length} {item.barcodes.length === 1 ? 'etiqueta' : 'etiquetas'}
+                              </span>
                             ) : (
-                              <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '0.75rem' }}>N/A (Lote Global)</span>
+                              <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '0.75rem' }}>Lote Global</span>
                             )}
                           </td>
                           <td style={{ padding: '0.75rem 1rem' }}>
@@ -7662,11 +7729,11 @@ export default function FinishedGoodsInventory() {
                             <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Ref: {item.products?.codigo_referencia || 'N/A'}</span>
                           </td>
                           <td style={{ padding: '0.75rem 1rem', fontWeight: '700', color: '#334155' }}>
-                            {item.colors?.nombre_color || 'N/A'}
+                            {item.resolved_color_name || item.colors?.nombre_color || 'N/A'}
                           </td>
                           <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
                             <span style={{ backgroundColor: '#f1f5f9', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: '800', fontSize: '0.75rem' }}>
-                              {item.sizes?.codigo_talla || 'N/A'}
+                              {item.resolved_size_code || item.sizes?.codigo_talla || 'N/A'}
                             </span>
                           </td>
                           <td style={{ padding: '0.75rem 1rem', textAlign: 'right', fontWeight: '900', color: '#0f172a', fontSize: '0.9rem' }}>
