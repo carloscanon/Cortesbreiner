@@ -960,7 +960,9 @@ export default function StoreAdminPage() {
       const prod = await fetchAllPages(supabase.from('products').select('*, categories(*)').order('nombre_producto'));
       const { data: col } = await supabase.from('colors').select('*');
       const { data: sz } = await supabase.from('sizes').select('*').order('orden_visual');
-      const { data: sales } = await supabase.from('pos_sales').select('*, stores(nombre), pos_payments(*), pos_sale_items(*, products(*), colors(*), sizes(*))').order('created_at', { ascending: false });
+      const sales = await fetchAllPages(
+        supabase.from('pos_sales').select('*, stores(id, codigo, nombre), pos_payments(*), pos_sale_items(*, products(*), colors(*), sizes(*))').order('created_at', { ascending: false })
+      );
       
       let profs: any[] = [];
       try {
@@ -4764,7 +4766,6 @@ export default function StoreAdminPage() {
                   <POSReportsManager
                     salesLogs={salesList}
                     stores={stores}
-                    selectedStore={stores[0]}
                     managerShifts={shifts}
                     shiftsPage={0}
                     setShiftsPage={() => {}}

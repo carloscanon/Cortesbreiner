@@ -23,6 +23,7 @@ import {
   Activity,
   AlertTriangle,
   ShoppingBag,
+  History,
   X
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -43,6 +44,7 @@ const allMenuItems = [
   { icon: AlertTriangle, label: 'Bodega de Rechazos', href: '/inventory/rejections', module: 'quality' },
   { icon: CreditCard, label: 'Pagos Talleres', href: '/payments', module: 'payments' },
   { icon: DollarSign, label: 'Módulo Financiero', href: '/financial', module: 'financial' },
+  { icon: History, label: 'Históricos', href: '/history', module: 'inventory' },
 ];
 
 const allBottomItems = [

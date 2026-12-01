@@ -38,14 +38,14 @@ export default function POSReportsManager({
 }: POSReportsManagerProps) {
   // Store Selection State (if used in store-admin where user picks from all stores or 'all')
   const [internalStoreId, setInternalStoreId] = useState<string>(
-    propSelectedStore?.id ? String(propSelectedStore.id) : (stores.length > 0 ? String(stores[0].id) : 'all')
+    isStoreAdminView ? 'all' : (propSelectedStore?.id ? String(propSelectedStore.id) : (stores.length > 0 ? String(stores[0].id) : 'all'))
   );
 
   useEffect(() => {
-    if (propSelectedStore?.id) {
+    if (propSelectedStore?.id && !isStoreAdminView) {
       setInternalStoreId(String(propSelectedStore.id));
     }
-  }, [propSelectedStore]);
+  }, [propSelectedStore, isStoreAdminView]);
 
   const currentSelectedStore = useMemo(() => {
     if (propSelectedStore && !isStoreAdminView) return propSelectedStore;

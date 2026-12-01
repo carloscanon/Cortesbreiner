@@ -2621,6 +2621,7 @@ export default function POSPage() {
         if (directBarcodes.length > 0) {
           await supabase.from('individual_garments')
             .update({ 
+              status: 'vendido',
               warehouse_id: null,
               store_id: null,
               defect_checklist: {
@@ -2651,6 +2652,7 @@ export default function POSPage() {
             gQuery = gQuery.eq('store_id', store.id);
           }
 
+          if (refName) gQuery = gQuery.or(`reference_name.eq.${refName},reference_name.ilike.%${refName}%`);
           if (sizeCode) gQuery = gQuery.eq('size_code', sizeCode);
           if (colorName) gQuery = gQuery.eq('color_name', colorName);
 
@@ -2666,6 +2668,7 @@ export default function POSPage() {
             } else {
               gRefQuery = gRefQuery.eq('store_id', store.id);
             }
+            if (sizeCode) gRefQuery = gRefQuery.eq('size_code', sizeCode);
             gRefQuery = gRefQuery.or(`reference_name.eq.${refName},reference_name.ilike.%${refName}%`);
             const { data: refGarms } = await gRefQuery.limit(remainingQtyToDeduct - matchedGarments.length);
             if (refGarms && refGarms.length > 0) {
@@ -2674,20 +2677,11 @@ export default function POSPage() {
             }
           }
 
-          if (matchedGarments.length === 0 && sizeCode && refName) {
-            const { data: globalGarms } = await supabase.from('individual_garments')
-              .select('id, barcode')
-              .in('status', ['Aprobada', 'Terminada', 'En Inventario', 'Recibido'])
-              .eq('size_code', sizeCode)
-              .or(`reference_name.eq.${refName},reference_name.ilike.%${refName}%`)
-              .limit(remainingQtyToDeduct);
-            matchedGarments = globalGarms || [];
-          }
-
           if (matchedGarments.length > 0) {
             const ids = matchedGarments.map(g => g.id);
             await supabase.from('individual_garments')
               .update({ 
+                status: 'vendido',
                 warehouse_id: null,
                 store_id: null,
                 defect_checklist: {

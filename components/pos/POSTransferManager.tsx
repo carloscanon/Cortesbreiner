@@ -939,11 +939,12 @@ export default function POSTransferManager({
           .update({
             warehouse_id: destWhId,
             store_id: destStoreId || null,
-            status: 'Aprobada'
+            status: 'Aprobada',
+            updated_at: new Date().toISOString()
           })
           .in('barcode', barcodesToApprove);
       } else if (destWhId) {
-        // Fallback robusto: si el traslado no traía códigos explícitos escaneados, reasignar prendas 'en_transito'
+        // Fallback robusto: si el traslado no traía códigos explícitos escaneados, reasignar prendas 'en_transito' desde la bodega origen
         for (const item of (selectedReceiveTransfer.finished_goods_transfer_items || [])) {
           const qty = Number(item.quantity_sent || item.quantity_received || item.cantidad || 0);
           if (qty > 0) {
@@ -952,6 +953,10 @@ export default function POSTransferManager({
               .select('id')
               .eq('status', 'en_transito')
               .limit(qty);
+
+            if (selectedReceiveTransfer.warehouse_orig_id) {
+              query = query.eq('warehouse_id', selectedReceiveTransfer.warehouse_orig_id);
+            }
 
             if (item.product_id) {
               const { data: prod } = await supabase.from('products').select('nombre_producto, codigo_referencia').eq('id', item.product_id).maybeSingle();
@@ -967,7 +972,8 @@ export default function POSTransferManager({
                 .update({
                   warehouse_id: destWhId,
                   store_id: destStoreId || null,
-                  status: 'Aprobada'
+                  status: 'Aprobada',
+                  updated_at: new Date().toISOString()
                 })
                 .in('id', transitGarms.map(g => g.id));
             }

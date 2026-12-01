@@ -1602,23 +1602,104 @@ export default function FinishedGoodsInventory() {
         }
       }
 
+      // 3. Consultar traslados recibidos o destinados a esta bodega para identificar prendas que llegaron de traslados
+      const { data: incomingTransfers } = await supabase
+        .from('finished_goods_transfers')
+        .select(`
+          id,
+          consecutive,
+          estado,
+          warehouse_orig_id,
+          warehouse_dest_id,
+          created_at,
+          updated_at,
+          observaciones,
+          orig:warehouses!finished_goods_transfers_warehouse_orig_id_fkey (nombre_bodega),
+          finished_goods_transfer_items (
+            id,
+            product_id,
+            color_id,
+            size_id,
+            cantidad,
+            barcodes
+          )
+        `)
+        .eq('warehouse_dest_id', selectedExportWarehouseId)
+        .order('created_at', { ascending: false });
+
+      // Mapa de trazabilidad por código de barras / SKU
+      interface TransferGarmentInfo {
+        llegoDeTraslado: string;
+        fechaLlegadaTraslado: string;
+        documentoTraslado: string;
+        bodegaOrigenTraslado: string;
+      }
+
+      const transferByBarcode = new Map<string, TransferGarmentInfo>();
+      const transferBySku = new Map<string, TransferGarmentInfo>();
+
+      (incomingTransfers || []).forEach((tx: any) => {
+        const docCode = `TR-${String(tx.consecutive || 0).padStart(4, '0')}`;
+        const origName = tx.orig?.nombre_bodega || 'Bodega Origen';
+        const transferDateRaw = tx.updated_at || tx.created_at;
+        const transferDate = transferDateRaw ? new Date(transferDateRaw).toLocaleString('es-CO') : '—';
+
+        const info: TransferGarmentInfo = {
+          llegoDeTraslado: 'SÍ',
+          fechaLlegadaTraslado: transferDate,
+          documentoTraslado: docCode,
+          bodegaOrigenTraslado: origName
+        };
+
+        (tx.finished_goods_transfer_items || []).forEach((item: any) => {
+          // Si el traslado especifica códigos de barras exactos
+          if (Array.isArray(item.barcodes)) {
+            item.barcodes.forEach((bc: string) => {
+              if (bc && !transferByBarcode.has(String(bc).trim())) {
+                transferByBarcode.set(String(bc).trim(), info);
+              }
+            });
+          }
+
+          // Indexar también por clave SKU (producto + color + talla) para prendas/stock consolidados
+          const skuKey = `${item.product_id}_${item.color_id || 'null'}_${item.size_id || 'null'}`;
+          if (!transferBySku.has(skuKey)) {
+            transferBySku.set(skuKey, info);
+          }
+        });
+      });
+
       // Map origin source for each stock item by querying recent Kardex movements for this warehouse
       const { data: whKardex } = await supabase
         .from('finished_goods_kardex')
-        .select('product_id, size_id, color_id, tipo_movimiento, documento_origen, observaciones')
+        .select('product_id, size_id, color_id, tipo_movimiento, documento_origen, observaciones, created_at, warehouse_orig_id')
         .or(`warehouse_dest_id.eq.${selectedExportWarehouseId},warehouse_orig_id.eq.${selectedExportWarehouseId}`)
         .order('created_at', { ascending: false });
 
-      // Create lookup map for stock origin
+      // Create lookup map for stock origin y traslados detectados por Kardex
       const originSourceMap: Record<string, string> = {};
+      const kardexTransferMap: Record<string, TransferGarmentInfo> = {};
+
       (whKardex || []).forEach((k: any) => {
         const key = `${k.product_id}_${k.color_id || 'null'}_${k.size_id}`;
-        if (!originSourceMap[key]) {
-          const movLower = (k.tipo_movimiento || '').toLowerCase();
-          const docLower = (k.documento_origen || '').toLowerCase();
-          const obsLower = (k.observaciones || '').toLowerCase();
+        const movLower = (k.tipo_movimiento || '').toLowerCase();
+        const docLower = (k.documento_origen || '').toLowerCase();
+        const obsLower = (k.observaciones || '').toLowerCase();
 
-          if (movLower.includes('traslado') || movLower.includes('transferencia') || docLower.includes('transferencia') || docLower.includes('tr-')) {
+        const isTransfer = movLower.includes('traslado') || movLower.includes('transferencia') || docLower.includes('transferencia') || docLower.includes('tr-');
+
+        if (isTransfer && !kardexTransferMap[key]) {
+          const origWh = warehouses.find(w => w.id === k.warehouse_orig_id);
+          kardexTransferMap[key] = {
+            llegoDeTraslado: 'SÍ',
+            fechaLlegadaTraslado: k.created_at ? new Date(k.created_at).toLocaleString('es-CO') : '—',
+            documentoTraslado: k.documento_origen || 'TR-KARDEX',
+            bodegaOrigenTraslado: origWh?.nombre_bodega || 'Bodega Origen'
+          };
+        }
+
+        if (!originSourceMap[key]) {
+          if (isTransfer) {
             originSourceMap[key] = 'Traslado Inter-Bodega';
           } else if (movLower.includes('calidad') || docLower.includes('inspección') || docLower.includes('calidad') || obsLower.includes('calidad')) {
             originSourceMap[key] = 'Ingreso de Calidad';
@@ -1650,6 +1731,10 @@ export default function FinishedGoodsInventory() {
         'Cantidad Disponible',
         'Estado Prenda',
         'Origen / Canal de Ingreso',
+        '¿Llegó de Traslado?',
+        'Fecha Llegada Traslado',
+        'Documento Traslado',
+        'Bodega Origen Traslado',
         'Fecha Registro'
       ];
 
@@ -1672,7 +1757,27 @@ export default function FinishedGoodsInventory() {
           const colorDisplay = g.color_name || '—';
           const sizeDisplay = g.size_code || 'ST';
           const statusVal = g.status || 'Aprobada';
-          const canalIngreso = g.historical_doc || (g.is_historical ? 'Carga Histórica / Lote Inicial' : 'Ingreso Regular / Calidad');
+
+          // Verificar si esta prenda específica llegó de traslado (por barcode o por SKU/Kardex)
+          const gBarcode = String(g.barcode || '').trim();
+          let transferInfo = transferByBarcode.get(gBarcode);
+
+          if (!transferInfo && matchedProd) {
+            // Buscar por skuKey
+            const matchedColor = colors.find((c: any) => norm(c.nombre_color) === norm(g.color_name));
+            const matchedSize = sizes.find((s: any) => norm(s.codigo_talla) === norm(g.size_code) || norm(s.nombre_talla) === norm(g.size_code));
+            const skuKey = `${matchedProd.id}_${matchedColor?.id || 'null'}_${matchedSize?.id || 'null'}`;
+            transferInfo = transferBySku.get(skuKey) || kardexTransferMap[skuKey];
+          }
+
+          const llegoTraslado = transferInfo ? transferInfo.llegoDeTraslado : 'NO';
+          const fechaTraslado = transferInfo ? transferInfo.fechaLlegadaTraslado : '—';
+          const docTraslado = transferInfo ? transferInfo.documentoTraslado : '—';
+          const bodegaOrigen = transferInfo ? transferInfo.bodegaOrigenTraslado : '—';
+
+          const canalIngreso = transferInfo 
+            ? `Traslado Inter-Bodega (${transferInfo.documentoTraslado})` 
+            : (g.historical_doc || (g.is_historical ? 'Carga Histórica / Lote Inicial' : 'Ingreso Regular / Calidad'));
           const fechaReg = g.created_at ? new Date(g.created_at).toLocaleString('es-CO') : '';
 
           rows.push([
@@ -1688,6 +1793,10 @@ export default function FinishedGoodsInventory() {
             1, // Cada fila representa exactamente 1 unidad física
             statusVal,
             canalIngreso,
+            llegoTraslado,
+            fechaTraslado,
+            docTraslado,
+            bodegaOrigen,
             fechaReg
           ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
         });
@@ -1699,7 +1808,16 @@ export default function FinishedGoodsInventory() {
           const prodName = prod?.nombre_producto || refCode || 'Producto';
           const catName = prod?.categories?.categoria || prod?.categoria || categories.find(c => String(c.id).toLowerCase() === String(prod?.category_id).toLowerCase())?.categoria || 'Sin Categoría';
           const key = `${st.product_id}_${st.color_id || 'null'}_${st.size_id}`;
-          const canalIngreso = originSourceMap[key] || 'Ingreso Regular / Calidad';
+          const transferInfo = transferBySku.get(key) || kardexTransferMap[key];
+
+          const llegoTraslado = transferInfo ? transferInfo.llegoDeTraslado : 'NO';
+          const fechaTraslado = transferInfo ? transferInfo.fechaLlegadaTraslado : '—';
+          const docTraslado = transferInfo ? transferInfo.documentoTraslado : '—';
+          const bodegaOrigen = transferInfo ? transferInfo.bodegaOrigenTraslado : '—';
+
+          const canalIngreso = transferInfo 
+            ? `Traslado Inter-Bodega (${transferInfo.documentoTraslado})` 
+            : (originSourceMap[key] || 'Ingreso Regular / Calidad');
           const totalQty = Math.max(0, Number(st.cantidad_disponible || 0));
 
           for (let i = 0; i < totalQty; i++) {
@@ -1716,6 +1834,10 @@ export default function FinishedGoodsInventory() {
               1,
               'Disponible en Stock',
               canalIngreso,
+              llegoTraslado,
+              fechaTraslado,
+              docTraslado,
+              bodegaOrigen,
               st.created_at ? new Date(st.created_at).toLocaleString('es-CO') : ''
             ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
           }
@@ -2396,45 +2518,52 @@ export default function FinishedGoodsInventory() {
 
   const fetchTransfers = async () => {
     try {
-      const { data, error } = await supabase
-        .from('finished_goods_transfers')
-        .select(`
-          *,
-          orig:warehouses!finished_goods_transfers_warehouse_orig_id_fkey (nombre_bodega),
-          dest:warehouses!finished_goods_transfers_warehouse_dest_id_fkey (nombre_bodega),
-          finished_goods_transfer_items (
+      const data = await fetchAllPages(
+        supabase
+          .from('finished_goods_transfers')
+          .select(`
             *,
-            products (nombre_producto, codigo_referencia),
-            colors (nombre_color),
-            sizes (codigo_talla)
-          )
-        `)
-        .order('created_at', { ascending: false })
-        .limit(100);
-      if (error) throw error;
+            orig:warehouses!finished_goods_transfers_warehouse_orig_id_fkey (nombre_bodega),
+            dest:warehouses!finished_goods_transfers_warehouse_dest_id_fkey (nombre_bodega),
+            finished_goods_transfer_items (
+              *,
+              products (nombre_producto, codigo_referencia),
+              colors (nombre_color),
+              sizes (codigo_talla)
+            )
+          `)
+          .order('created_at', { ascending: false }),
+        20000
+      );
 
       // Extract all barcodes across items to fetch exact reference names from individual_garments
-      const allBarcodes: string[] = [];
+      const allBarcodesSet = new Set<string>();
       (data || []).forEach((tx: any) => {
         (tx.finished_goods_transfer_items || []).forEach((it: any) => {
           if (it.barcodes && Array.isArray(it.barcodes)) {
-            allBarcodes.push(...it.barcodes);
+            it.barcodes.forEach((bc: string) => {
+              if (bc) allBarcodesSet.add(String(bc).trim());
+            });
           }
         });
       });
+      const allBarcodes = Array.from(allBarcodesSet);
 
       let barcodeGarmentMap: Record<string, string> = {};
       if (allBarcodes.length > 0) {
-        const { data: garments } = await supabase
-          .from('individual_garments')
-          .select('barcode, reference_name')
-          .in('barcode', allBarcodes);
-        
-        (garments || []).forEach((g: any) => {
-          if (g.barcode && g.reference_name) {
-            barcodeGarmentMap[g.barcode.trim().toUpperCase()] = g.reference_name;
-          }
-        });
+        for (let i = 0; i < allBarcodes.length; i += 300) {
+          const chunk = allBarcodes.slice(i, i + 300);
+          const { data: garments } = await supabase
+            .from('individual_garments')
+            .select('barcode, reference_name')
+            .in('barcode', chunk);
+          
+          (garments || []).forEach((g: any) => {
+            if (g.barcode && g.reference_name) {
+              barcodeGarmentMap[g.barcode.trim().toUpperCase()] = g.reference_name;
+            }
+          });
+        }
       }
 
       // Attach exact reference_name to transfer items if products.nombre_producto is missing or generic
@@ -2996,27 +3125,25 @@ export default function FinishedGoodsInventory() {
             .select('id')
             .eq('status', 'en_transito');
 
+          if (tx.warehouse_orig_id) {
+            transitQuery = transitQuery.eq('warehouse_id', tx.warehouse_orig_id);
+          }
+
           if (item.product_id) {
             transitQuery = transitQuery.or(`product_id.eq.${item.product_id}${targetRefName ? `,reference_name.ilike.%${targetRefName}%` : ''}`);
+          } else if (targetRefName) {
+            transitQuery = transitQuery.ilike('reference_name', `%${targetRefName}%`);
           }
 
-          let { data: garmsInTransit } = await transitQuery.limit(Number(item.cantidad));
-
-          if (!garmsInTransit || garmsInTransit.length === 0) {
-            const { data: anyTransit } = await supabase
-              .from('individual_garments')
-              .select('id')
-              .eq('status', 'en_transito')
-              .limit(Number(item.cantidad));
-            garmsInTransit = anyTransit;
-          }
+          const { data: garmsInTransit } = await transitQuery.limit(Number(item.cantidad));
 
           if (garmsInTransit && garmsInTransit.length > 0) {
             await supabase
               .from('individual_garments')
               .update({
                 warehouse_id: tx.warehouse_dest_id,
-                status: 'Aprobada'
+                status: 'Aprobada',
+                updated_at: new Date().toISOString()
               })
               .in('id', garmsInTransit.map(g => g.id));
           }
@@ -3168,7 +3295,7 @@ export default function FinishedGoodsInventory() {
         if (item.barcodes && item.barcodes.length > 0) {
           await supabase
             .from('individual_garments')
-            .update({ warehouse_id: tx.warehouse_orig_id })
+            .update({ warehouse_id: tx.warehouse_orig_id, status: 'Aprobada', updated_at: new Date().toISOString() })
             .in('barcode', item.barcodes);
         }
 
@@ -7351,7 +7478,8 @@ export default function FinishedGoodsInventory() {
                         .from('individual_garments')
                         .update({
                           warehouse_id: tx.warehouse_dest_id,
-                          status: 'Aprobada'
+                          status: 'Aprobada',
+                          updated_at: new Date().toISOString()
                         })
                         .in('barcode', Array.from(barcodesToUpdate));
                     }
@@ -7683,6 +7811,7 @@ export default function FinishedGoodsInventory() {
                   <li>Categoría de la prenda</li>
                   <li>Color y Talla asignados</li>
                   <li>Cantidad total disponible y fecha de registro</li>
+                  <li><strong>Trazabilidad de Traslados:</strong> ¿Llegó de Traslado (SÍ/NO), Fecha, Código de Traslado y Bodega Origen</li>
                 </ul>
               </div>
 

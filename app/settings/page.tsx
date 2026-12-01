@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { applyTheme } from '@/components/ThemeProvider';
 import MastersPage from '../masters/page';
+import WarehouseLineageModule from '@/components/inventory/WarehouseLineageModule';
 import { 
   Settings as SettingsIcon, 
   Users, 
@@ -34,7 +35,8 @@ import {
   Sun,
   Factory,
   QrCode,
-  Printer
+  Printer,
+  GitCommit
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -595,6 +597,7 @@ export default function SettingsPage() {
             {[
               { id: 'roles', label: 'Roles & Accesos', icon: ShieldCheck },
               { id: 'users', label: 'Usuarios', icon: Users },
+              { id: 'warehouse_lineage', label: 'Linaje & Origen Bodegas', icon: GitCommit, badge: 'Admin' },
               { id: 'print_profiles', label: 'Configuración de Impresión', icon: QrCode },
               { id: 'company', label: 'Identidad Empresa', icon: Building2 },
               { id: 'masters', label: 'Tablas Maestras', icon: Database },
@@ -608,14 +611,29 @@ export default function SettingsPage() {
                   className="btn"
                   style={{ 
                     width: '100%', 
-                    justifyContent: 'flex-start',
+                    justifyContent: 'space-between',
                     backgroundColor: activeTab === item.id ? 'var(--primary-lighter)' : 'transparent',
                     color: activeTab === item.id ? 'var(--primary)' : 'var(--text)',
                     padding: '0.75rem 1rem'
                   }}
                 >
-                  <item.icon size={18} />
-                  {item.label}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <item.icon size={18} />
+                    {item.label}
+                  </div>
+                  {item.badge && (
+                    <span style={{
+                      fontSize: '0.65rem',
+                      fontWeight: '800',
+                      backgroundColor: '#dc2626',
+                      color: 'white',
+                      padding: '0.15rem 0.4rem',
+                      borderRadius: '4px',
+                      textTransform: 'uppercase'
+                    }}>
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
@@ -2776,6 +2794,12 @@ export default function SettingsPage() {
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {activeTab === 'warehouse_lineage' && (
+                <div style={{ margin: '-1.5rem', padding: '1.5rem', backgroundColor: 'transparent' }}>
+                  <WarehouseLineageModule />
                 </div>
               )}
             </>
