@@ -222,9 +222,22 @@ export async function POST(req: Request) {
     if (!sanitizedInvoice.paymentMethod) {
       sanitizedInvoice.paymentMethod = 'CASH';
     }
-    // Asegurar resolución de numeración electrónica FEA activa si no se especificó
+    // Asegurar resolución de numeración electrónica activa dinámicamente si no se especificó
     if (!sanitizedInvoice.numberTemplate) {
-      sanitizedInvoice.numberTemplate = { id: 16 };
+      try {
+        const templates = await AlegraClient.getNumberTemplates();
+        const activeList = Array.isArray(templates) ? templates.filter((t: any) => t.status === 'active') : [];
+        const electronicActive =
+          activeList.find((t: any) => t.isElectronic === true && String(t.prefix || '').toUpperCase().includes('FE')) ||
+          activeList.find((t: any) => t.isElectronic === true) ||
+          activeList[0];
+
+        if (electronicActive?.id) {
+          sanitizedInvoice.numberTemplate = { id: Number(electronicActive.id) };
+        }
+      } catch (tplErr) {
+        console.warn('No se pudo consultar number-templates dinámicamente en Alegra:', tplErr);
+      }
     }
 
     // 2. Create Invoice in Alegra
