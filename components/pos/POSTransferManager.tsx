@@ -2241,6 +2241,117 @@ export default function POSTransferManager({
         </div>
       )}
 
+      {/* MODAL DETALLE DE TRASLADO EN HISTORIAL POS */}
+      {selectedHistoryTransfer && (
+        <div style={{
+          position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.75)',
+          backdropFilter: 'blur(4px)', zIndex: 9999, display: 'flex',
+          alignItems: 'center', justifyContent: 'center', padding: '1rem'
+        }}>
+          <div style={{
+            backgroundColor: 'white', borderRadius: '20px', maxWidth: '780px', width: '100%',
+            maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden',
+            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35)', border: '1.5px solid #cbd5e1'
+          }}>
+            <div style={{
+              padding: '1.25rem 1.5rem', backgroundColor: '#0f172a', color: 'white',
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+            }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '900' }}>
+                  Detalle del Traslado TR-{String(selectedHistoryTransfer.consecutive || 0).padStart(4, '0')}
+                </h3>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
+                  Fecha: {selectedHistoryTransfer.created_at ? new Date(selectedHistoryTransfer.created_at).toLocaleString('es-CO') : '—'} · Estado: <strong>{selectedHistoryTransfer.estado}</strong>
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedHistoryTransfer(null)}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '1.25rem', fontWeight: '900' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem', backgroundColor: '#f8fafc', padding: '0.9rem 1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748b', display: 'block' }}>BODEGA ORIGEN</span>
+                  <strong style={{ color: '#0f172a', fontSize: '0.9rem' }}>{selectedHistoryTransfer.orig?.nombre_bodega || '—'}</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748b', display: 'block' }}>BODEGA DESTINO</span>
+                  <strong style={{ color: '#2563eb', fontSize: '0.9rem' }}>{selectedHistoryTransfer.dest?.nombre_bodega || '—'}</strong>
+                </div>
+              </div>
+
+              {selectedHistoryTransfer.observaciones && (
+                <div style={{ padding: '0.75rem 1rem', borderRadius: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.8rem', color: '#92400e' }}>
+                  <strong>Observaciones:</strong> {selectedHistoryTransfer.observaciones}
+                </div>
+              )}
+
+              <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+                  <thead style={{ backgroundColor: '#f1f5f9' }}>
+                    <tr>
+                      <th style={{ padding: '0.7rem 0.9rem', fontWeight: '800', color: '#475569' }}>Prenda / Referencia</th>
+                      <th style={{ padding: '0.7rem 0.9rem', fontWeight: '800', color: '#475569' }}>Color</th>
+                      <th style={{ padding: '0.7rem 0.9rem', fontWeight: '800', color: '#475569', textAlign: 'center' }}>Talla</th>
+                      <th style={{ padding: '0.7rem 0.9rem', fontWeight: '800', color: '#475569', textAlign: 'right' }}>Cant.</th>
+                      <th style={{ padding: '0.7rem 0.9rem', fontWeight: '800', color: '#475569' }}>Códigos de Barras</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(selectedHistoryTransfer.finished_goods_transfer_items || []).map((it: any) => (
+                      <tr key={it.id} style={{ borderTop: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '0.7rem 0.9rem', fontWeight: '700', color: '#0f172a' }}>
+                          {it.products?.nombre_producto || 'Prenda'}
+                          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Ref: {it.products?.codigo_referencia || 'N/A'}</div>
+                        </td>
+                        <td style={{ padding: '0.7rem 0.9rem', fontWeight: '700', color: '#334155' }}>
+                          {it.colors?.nombre_color || 'Estándar'}
+                        </td>
+                        <td style={{ padding: '0.7rem 0.9rem', textAlign: 'center' }}>
+                          <span style={{ backgroundColor: '#f1f5f9', padding: '0.15rem 0.45rem', borderRadius: '6px', fontWeight: '800', fontSize: '0.75rem' }}>
+                            {it.sizes?.codigo_talla || 'ST'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '0.7rem 0.9rem', textAlign: 'right', fontWeight: '900', color: '#0f172a' }}>
+                          {it.cantidad} uds
+                        </td>
+                        <td style={{ padding: '0.7rem 0.9rem', maxWidth: '220px' }}>
+                          {it.barcodes && it.barcodes.length > 0 ? (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                              {it.barcodes.map((bc: string) => (
+                                <span key={bc} style={{ fontFamily: 'monospace', fontSize: '0.72rem', backgroundColor: '#eff6ff', color: '#1d4ed8', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: '800' }}>
+                                  {bc}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span style={{ color: '#94a3b8', fontSize: '0.74rem' }}>Lote Global</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div style={{ padding: '1rem 1.5rem', backgroundColor: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setSelectedHistoryTransfer(null)}
+                style={{ padding: '0.6rem 1.4rem', borderRadius: '10px', border: 'none', backgroundColor: '#0f172a', color: 'white', fontWeight: '800', cursor: 'pointer' }}
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

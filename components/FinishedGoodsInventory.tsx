@@ -7717,11 +7717,24 @@ export default function FinishedGoodsInventory() {
                         <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                           <td style={{ padding: '0.75rem 1rem' }}>
                             {item.barcodes && item.barcodes.length > 0 ? (
-                              <span style={{ color: '#475569', fontWeight: '700', fontSize: '0.78rem' }}>
-                                {item.barcodes.length} {item.barcodes.length === 1 ? 'etiqueta' : 'etiquetas'}
-                              </span>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', maxWidth: '280px' }}>
+                                {item.barcodes.map((bc: string) => (
+                                  <span key={bc} style={{
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.75rem',
+                                    backgroundColor: '#eff6ff',
+                                    color: '#1d4ed8',
+                                    border: '1.5px solid #93c5fd',
+                                    padding: '0.15rem 0.5rem',
+                                    borderRadius: '6px',
+                                    fontWeight: '900'
+                                  }}>
+                                    🏷️ {bc}
+                                  </span>
+                                ))}
+                              </div>
                             ) : (
-                              <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '0.75rem' }}>Lote Global</span>
+                              <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '0.75rem' }}>N/A (Lote Global)</span>
                             )}
                           </td>
                           <td style={{ padding: '0.75rem 1rem' }}>
