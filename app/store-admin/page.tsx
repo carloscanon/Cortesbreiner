@@ -220,7 +220,7 @@ export function parsePriceListRules(pl: any) {
 
 export default function StoreAdminPage() {
   const { profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+  const [activeTab, setActiveTab] = useState<TabType>('stores');
 
   // UX Manager states
   const [themes, setThemes] = useState<any[]>([]);
@@ -944,25 +944,38 @@ export default function StoreAdminPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { data: st } = await supabase.from('stores').select('*, warehouses:bodega_asociada_id(id, nombre_bodega)').order('codigo');
-      const { data: reg } = await supabase.from('pos_registers').select('*, stores(nombre)').order('codigo_caja');
-      const { data: ses } = await supabase.from('pos_cash_sessions').select('*, pos_registers(*, stores(*))').order('fecha_apertura', { ascending: false });
-      const { data: promo } = await supabase.from('pos_promotions').select('*').order('created_at', { ascending: false });
-      
-      // Load real stock from finished_goods_stock joined with warehouses, products, colors, sizes
-      const { data: fgInv } = await supabase
-        .from('finished_goods_stock')
-        .select('*, warehouses(id, nombre_bodega), products(id, nombre_producto, codigo_referencia, imagen_url), colors(id, nombre_color, codigo_color), sizes(id, nombre_talla, codigo_talla)')
-        .gt('cantidad_disponible', 0)
-        .order('created_at', { ascending: false });
-      
-      const { data: wh } = await supabase.from('warehouses').select('*').eq('estado', 'activo');
-      const prod = await fetchAllPages(supabase.from('products').select('*, categories(*)').order('nombre_producto'));
-      const { data: col } = await supabase.from('colors').select('*');
-      const { data: sz } = await supabase.from('sizes').select('*').order('orden_visual');
-      const sales = await fetchAllPages(
-        supabase.from('pos_sales').select('*, stores(id, codigo, nombre), pos_payments(*), pos_sale_items(*, products(*), colors(*), sizes(*))').order('created_at', { ascending: false })
-      );
+      const [
+        { data: st },
+        { data: reg },
+        { data: ses },
+        { data: promo },
+        { data: fgInv },
+        { data: wh },
+        prod,
+        { data: col },
+        { data: sz },
+        { data: sales }
+      ] = await Promise.all([
+        supabase.from('stores').select('*, warehouses:bodega_asociada_id(id, nombre_bodega)').order('codigo'),
+        supabase.from('pos_registers').select('*, stores(nombre)').order('codigo_caja'),
+        supabase.from('pos_cash_sessions').select('*, pos_registers(*, stores(*))').order('fecha_apertura', { ascending: false }).limit(100),
+        supabase.from('pos_promotions').select('*').order('created_at', { ascending: false }),
+        supabase
+          .from('finished_goods_stock')
+          .select('*, warehouses(id, nombre_bodega), products(id, nombre_producto, codigo_referencia, imagen_url), colors(id, nombre_color, codigo_color), sizes(id, nombre_talla, codigo_talla)')
+          .gt('cantidad_disponible', 0)
+          .order('created_at', { ascending: false })
+          .limit(1000),
+        supabase.from('warehouses').select('*').eq('estado', 'activo'),
+        fetchAllPages(supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url, categories(id, categoria)').order('nombre_producto')),
+        supabase.from('colors').select('*'),
+        supabase.from('sizes').select('*').order('orden_visual'),
+        supabase
+          .from('pos_sales')
+          .select('*, stores(id, codigo, nombre), pos_payments(*), pos_sale_items(*, products(id, nombre_producto, codigo_referencia), colors(id, nombre_color), sizes(id, codigo_talla))')
+          .order('created_at', { ascending: false })
+          .limit(500)
+      ]);
       
       let profs: any[] = [];
       try {
@@ -2637,16 +2650,12 @@ export default function StoreAdminPage() {
       {/* Tabs — Modern pill navigation */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', padding: '0.75rem 0', borderBottom: '1px solid var(--border)' }}>
         {([
-          { id: 'dashboard', label: 'Resumen Gerencial', icon: <BarChart3 size={14} /> },
           { id: 'stores', label: 'Sucursales', icon: <Store size={14} /> },
-          { id: 'shifts', label: 'Turnos', icon: <Clock size={14} /> },
           { id: 'price_lists', label: 'Precios', icon: <Tag size={14} />, adminOnly: true },
           { id: 'registers', label: 'Cajas', icon: <CreditCard size={14} /> },
           { id: 'sessions', label: 'Sesiones y Arqueos', icon: <Activity size={14} /> },
           { id: 'promotions', label: 'Promociones', icon: <ShoppingBag size={14} />, adminOnly: true },
-          { id: 'sales_billing', label: 'Facturación', icon: <DollarSign size={14} />, adminOnly: true },
-          { id: 'ux_manager', label: 'Temas UX', icon: <Settings size={14} />, superAdminOnly: true },
-          { id: 'chat_erp', label: 'Chat Puntos', icon: <Users size={14} /> }
+          { id: 'sales_billing', label: 'Facturación', icon: <DollarSign size={14} />, adminOnly: true }
         ] as Array<{id: string; label: string; icon: React.ReactNode; adminOnly?: boolean; superAdminOnly?: boolean}>).filter(t => 
           (!t.adminOnly || isPlatformAdmin) && (!t.superAdminOnly || isSuperUser)
         ).map(t => {

@@ -28,6 +28,8 @@ export default function ServiceDeskPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newTicket, setNewTicket] = useState({ title: '', description: '', priority: 'Media', category: 'Otro' });
   const [users, setUsers] = useState<any[]>([]);
+  const [selectedTicketIds, setSelectedTicketIds] = useState<string[]>([]);
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
   const statuses = ['Nuevo', 'Asignado', 'En Curso', 'Resuelto', 'Cerrado'];
   const priorities = ['Crítica', 'Alta', 'Media', 'Baja'];
@@ -103,6 +105,25 @@ export default function ServiceDeskPage() {
     if (selectedTicket?.id === ticketId) {
       setSelectedTicket((prev: any) => prev ? { ...prev, status: newStatus } : prev);
       fetchTicketDetails(ticketId);
+    }
+  };
+
+  const handleBulkStatusUpdate = async (newStatus: 'Resuelto' | 'Cerrado') => {
+    if (selectedTicketIds.length === 0) return;
+    if (!confirm(`¿Confirmas cambiar ${selectedTicketIds.length} requerimientos seleccionados a estado "${newStatus}"?`)) return;
+
+    setBulkUpdating(true);
+    try {
+      for (let i = 0; i < selectedTicketIds.length; i += 100) {
+        const chunk = selectedTicketIds.slice(i, i + 100);
+        await supabase.from('service_desk_tickets').update({ status: newStatus }).in('id', chunk);
+      }
+      setSelectedTicketIds([]);
+      await fetchTickets();
+    } catch (err: any) {
+      alert('Error al actualizar en lote: ' + err.message);
+    } finally {
+      setBulkUpdating(false);
     }
   };
 
@@ -355,12 +376,75 @@ export default function ServiceDeskPage() {
         </select>
       </div>
 
+      {/* BARRA DE ACCIONES MASIVAS */}
+      {selectedTicketIds.length > 0 && (
+        <div style={{
+          padding: '0.85rem 1.25rem',
+          borderRadius: '14px',
+          backgroundColor: '#eff6ff',
+          border: '1.5px solid #93c5fd',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.75rem'
+        }}>
+          <span style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1e3a8a' }}>
+            ✓ {selectedTicketIds.length} requerimientos seleccionados
+          </span>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button
+              disabled={bulkUpdating}
+              onClick={() => handleBulkStatusUpdate('Resuelto')}
+              style={{
+                padding: '0.5rem 1rem', borderRadius: '10px', border: 'none',
+                backgroundColor: '#16a34a', color: 'white', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer'
+              }}
+            >
+              ✓ Marcar como Solucionado
+            </button>
+            <button
+              disabled={bulkUpdating}
+              onClick={() => handleBulkStatusUpdate('Cerrado')}
+              style={{
+                padding: '0.5rem 1rem', borderRadius: '10px', border: 'none',
+                backgroundColor: '#475569', color: 'white', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer'
+              }}
+            >
+              🔒 Marcar como Cerrado
+            </button>
+            <button
+              onClick={() => setSelectedTicketIds([])}
+              style={{
+                padding: '0.5rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1',
+                backgroundColor: 'white', color: '#475569', fontWeight: '700', fontSize: '0.8rem', cursor: 'pointer'
+              }}
+            >
+              Limpiar selección
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* TABLA DE TICKETS ESTILO GLPI */}
       <div className="card" style={{ padding: 0, overflow: 'hidden', borderRadius: '16px', border: '1.5px solid #e2e8f0' }}>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.83rem' }}>
             <thead style={{ backgroundColor: '#f1f5f9', borderBottom: '1.5px solid #e2e8f0' }}>
               <tr>
+                <th style={{ padding: '0.85rem 0.75rem', width: '40px', textAlign: 'center' }}>
+                  <input
+                    type="checkbox"
+                    checked={filteredTickets.length > 0 && filteredTickets.every(t => selectedTicketIds.includes(t.id))}
+                    onChange={e => {
+                      if (e.target.checked) {
+                        setSelectedTicketIds(filteredTickets.map(t => t.id));
+                      } else {
+                        setSelectedTicketIds([]);
+                      }
+                    }}
+                  />
+                </th>
                 <th style={{ padding: '0.85rem 1rem', fontWeight: '800', color: '#475569' }}>ID</th>
                 <th style={{ padding: '0.85rem 1rem', fontWeight: '800', color: '#475569' }}>Asunto & Categoría</th>
                 <th style={{ padding: '0.85rem 1rem', fontWeight: '800', color: '#475569' }}>Prioridad</th>
@@ -387,9 +471,26 @@ export default function ServiceDeskPage() {
                       key={ticket.id}
                       style={{
                         borderBottom: '1px solid #f1f5f9',
-                        backgroundColor: (ticket.priority === 'Crítica' || ticket.priority === 'Alta') && ticket.status !== 'Resuelto' && ticket.status !== 'Cerrado' ? '#fffaf9' : 'white'
+                        backgroundColor: selectedTicketIds.includes(ticket.id)
+                          ? '#eff6ff'
+                          : (ticket.priority === 'Crítica' || ticket.priority === 'Alta') && ticket.status !== 'Resuelto' && ticket.status !== 'Cerrado'
+                            ? '#fffaf9'
+                            : 'white'
                       }}
                     >
+                      <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedTicketIds.includes(ticket.id)}
+                          onChange={e => {
+                            if (e.target.checked) {
+                              setSelectedTicketIds(prev => [...prev, ticket.id]);
+                            } else {
+                              setSelectedTicketIds(prev => prev.filter(id => id !== ticket.id));
+                            }
+                          }}
+                        />
+                      </td>
                       <td style={{ padding: '0.85rem 1rem', fontFamily: 'monospace', fontWeight: '800', color: '#64748b' }}>
                         #{String(ticket.id).slice(0, 6).toUpperCase()}
                       </td>

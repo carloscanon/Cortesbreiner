@@ -279,7 +279,7 @@ export default function FinishedGoodsWMSControlTower() {
       const [whRes, catData, prodData, colData, szData] = await Promise.all([
         supabase.from('warehouses').select('*').order('nombre_bodega', { ascending: true }),
         supabase.from('categories').select('*'),
-        supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, precio_costo, categoria, category_id, stock_minimo, stock_maximo').neq('estado', 'inactivo'),
+        supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, precio_costo, categoria, category_id').neq('estado', 'inactivo'),
         supabase.from('colors').select('*'),
         supabase.from('sizes').select('*')
       ]);
@@ -289,7 +289,7 @@ export default function FinishedGoodsWMSControlTower() {
         fetchAllPages(
           supabase.from('finished_goods_stock').select(`
             id, warehouse_id, product_id, color_id, size_id, cantidad_disponible, cantidad_reservada, stock_minimo, stock_maximo,
-            products (id, nombre_producto, codigo_referencia, precio, precio_costo, categoria, category_id, stock_minimo, stock_maximo),
+            products (id, nombre_producto, codigo_referencia, precio, precio_costo, categoria, category_id),
             colors (id, nombre_color, hex_color),
             sizes (id, codigo_talla),
             warehouses (id, nombre_bodega, responsable)
@@ -301,7 +301,7 @@ export default function FinishedGoodsWMSControlTower() {
           colors (nombre_color),
           sizes (codigo_talla),
           warehouse_dest:warehouse_dest_id (nombre_bodega)
-        `).order('created_at', { ascending: false }).limit(150),
+        `).order('created_at', { ascending: false }).limit(300),
         fetchObs(),
         fetchTransfers()
       ]);
@@ -1665,81 +1665,200 @@ export default function FinishedGoodsWMSControlTower() {
         </div>
       )}
 
-      {/* PESTAÑA 5: ALERTAS INTELIGENTES */}
-      {activeTab === 'alerts' && (
-        <div style={{
-          backgroundColor: cardBg,
-          padding: '1.25rem 1.5rem',
-          borderRadius: '18px',
-          border: `1px solid ${borderColor}`
-        }}>
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 900, margin: '0 0 1rem', color: textPrimary, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <ShieldAlert size={18} color="#ef4444" /> Centro de Alertas e Impacto Económico
-          </h3>
+      {/* PESTAÑA 5: ALERTAS INTELIGENTES RECONSTRUIDA */}
+      {activeTab === 'alerts' && (() => {
+        const alertItems = stock
+          .filter(i => {
+            const whName = (i.warehouses?.nombre_bodega || '').toLowerCase();
+            if (whName.includes('transito') || whName.includes('rechazo') || whName.includes('incompleto')) return false;
+            const min = i.stock_minimo || i.products?.stock_minimo || 5;
+            const qty = Number(i.cantidad_disponible || 0);
+            return qty < min;
+          })
+          .map(item => {
+            const min = item.stock_minimo || item.products?.stock_minimo || 5;
+            const qty = Number(item.cantidad_disponible || 0);
+            const deficit = Math.max(1, min - qty);
+            const level: 'agotado' | 'critico' | 'bajo' = qty <= 0 ? 'agotado' : qty <= 2 ? 'critico' : 'bajo';
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {filteredStock.filter(i => (i.cantidad_disponible || 0) < (i.products?.stock_minimo || 5)).map(item => {
-              const min = item.products?.stock_minimo || 5;
-              const qty = item.cantidad_disponible || 0;
-              const deficit = min - qty;
+            // Buscar si hay stock disponible en Bodega Principal u otra bodega para sugerir traslado
+            const sourceMatch = stock.find(s =>
+              s.warehouse_id !== item.warehouse_id &&
+              s.product_id === item.product_id &&
+              (item.color_id ? s.color_id === item.color_id : true) &&
+              (item.size_id ? s.size_id === item.size_id : true) &&
+              Number(s.cantidad_disponible || 0) >= deficit &&
+              (s.warehouses?.nombre_bodega || '').toLowerCase().includes('principal')
+            ) || stock.find(s =>
+              s.warehouse_id !== item.warehouse_id &&
+              s.product_id === item.product_id &&
+              (item.color_id ? s.color_id === item.color_id : true) &&
+              (item.size_id ? s.size_id === item.size_id : true) &&
+              Number(s.cantidad_disponible || 0) > 2
+            );
 
-              return (
-                <div key={item.id} style={{
-                  padding: '1rem 1.25rem',
-                  borderRadius: '14px',
-                  backgroundColor: darkMode ? '#0f172a' : '#fff5f5',
-                  border: '1px solid #fecdd3',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '1rem'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#991b1b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <AlertOctagon size={20} />
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '0.88rem', fontWeight: 950, color: textPrimary }}>
-                        {item.products?.nombre_producto} ({item.products?.codigo_referencia})
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: textMuted }}>
-                        Bodega: {item.warehouses?.nombre_bodega} | Color: {item.colors?.nombre_color} | Talla: {item.sizes?.codigo_talla}
-                      </div>
-                    </div>
-                  </div>
+            return {
+              ...item,
+              min,
+              qty,
+              deficit,
+              level,
+              sourceWarehouse: sourceMatch?.warehouses?.nombre_bodega || null,
+              sourceQty: sourceMatch ? Number(sourceMatch.cantidad_disponible || 0) : 0
+            };
+          })
+          .filter(item => {
+            if (selectedWarehouseFilter !== 'all' && item.warehouse_id !== selectedWarehouseFilter) return false;
+            if (searchQuery.trim()) {
+              const q = searchQuery.toLowerCase();
+              const match =
+                (item.products?.nombre_producto || '').toLowerCase().includes(q) ||
+                (item.products?.codigo_referencia || '').toLowerCase().includes(q) ||
+                (item.colors?.nombre_color || '').toLowerCase().includes(q) ||
+                (item.warehouses?.nombre_bodega || '').toLowerCase().includes(q);
+              if (!match) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => a.qty - b.qty);
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '0.85rem', fontWeight: 900, color: '#ef4444' }}>
-                        Déficit: -{deficit} uds
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: textMuted }}>
-                        Stock actual: {qty} / Mínimo: {min}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => alert(`Acción ejecutada: Orden de reposición iniciada para ${item.products?.nombre_producto}`)}
-                      style={{
-                        backgroundColor: '#ef4444',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: '0.45rem 0.85rem',
-                        fontSize: '0.75rem',
-                        fontWeight: '900',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Generar Reposición
-                    </button>
-                  </div>
+        const agotadosCount = alertItems.filter(a => a.level === 'agotado').length;
+        const criticosCount = alertItems.filter(a => a.level === 'critico').length;
+        const bajosCount = alertItems.filter(a => a.level === 'bajo').length;
+        const conRespaldoCount = alertItems.filter(a => a.sourceWarehouse).length;
+
+        const handleExportAlerts = () => {
+          if (alertItems.length === 0) return;
+          const BOM = '\uFEFF';
+          const headers = ['Criticidad', 'Bodega / Punto', 'Producto', 'Referencia', 'Color', 'Talla', 'Stock Actual', 'Stock Mínimo', 'Déficit', 'Sugerencia Origen'];
+          const rows = alertItems.map(a => [
+            a.level.toUpperCase(),
+            a.warehouses?.nombre_bodega || '',
+            a.products?.nombre_producto || '',
+            a.products?.codigo_referencia || '',
+            a.colors?.nombre_color || 'Estándar',
+            a.sizes?.codigo_talla || 'ST',
+            a.qty,
+            a.min,
+            a.deficit,
+            a.sourceWarehouse ? `Trasladar desde ${a.sourceWarehouse} (${a.sourceQty} uds disp.)` : 'Requiere Producción / Corte'
+          ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+          const blob = new Blob([BOM + [headers.join(';'), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `Alertas_Reposicion_${new Date().toISOString().slice(0, 10)}.csv`;
+          link.click();
+          URL.revokeObjectURL(url);
+        };
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* KPIs de Criticidad */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem' }}>
+              <div style={{ backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', borderRadius: '14px', padding: '1rem 1.25rem' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#991b1b' }}>🔴 AGOTADOS (0 UDS)</span>
+                <div style={{ fontSize: '1.6rem', fontWeight: 950, color: '#dc2626' }}>{agotadosCount}</div>
+              </div>
+              <div style={{ backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '1rem 1.25rem' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#9a3412' }}>🟠 CRÍTICOS (1 - 2 UDS)</span>
+                <div style={{ fontSize: '1.6rem', fontWeight: 950, color: '#ea580c' }}>{criticosCount}</div>
+              </div>
+              <div style={{ backgroundColor: '#fefce8', border: '1.5px solid #fef08a', borderRadius: '14px', padding: '1rem 1.25rem' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#854d0e' }}>🟡 STOCK BAJO (&lt; MÍN)</span>
+                <div style={{ fontSize: '1.6rem', fontWeight: 950, color: '#ca8a04' }}>{bajosCount}</div>
+              </div>
+              <div style={{ backgroundColor: '#ecfdf5', border: '1.5px solid #a7f3d0', borderRadius: '14px', padding: '1rem 1.25rem' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#065f46' }}>✓ SURTIBLES POR TRASLADO</span>
+                <div style={{ fontSize: '1.6rem', fontWeight: 950, color: '#059669' }}>{conRespaldoCount}</div>
+              </div>
+            </div>
+
+            {/* Panel Principal */}
+            <div style={{ backgroundColor: cardBg, padding: '1.25rem 1.5rem', borderRadius: '18px', border: `1px solid ${borderColor}` }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
+                <div>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 900, margin: 0, color: textPrimary, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <ShieldAlert size={18} color="#ef4444" /> Centro de Alertas de Agotamiento y Reposición
+                  </h3>
+                  <p style={{ margin: '0.2rem 0 0', fontSize: '0.76rem', color: textMuted }}>
+                    Mostrando {alertItems.length} referencias por debajo del stock mínimo, ordenadas de mayor a menor criticidad.
+                  </p>
                 </div>
-              );
-            })}
+                <button
+                  onClick={handleExportAlerts}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem',
+                    borderRadius: '10px', border: 'none', backgroundColor: '#10b981', color: 'white',
+                    fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer'
+                  }}
+                >
+                  <Download size={14} /> Exportar Reposición (.CSV)
+                </button>
+              </div>
+
+              <div style={{ maxHeight: '560px', overflowY: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+                  <thead style={{ backgroundColor: darkMode ? '#1e293b' : '#f1f5f9', position: 'sticky', top: 0 }}>
+                    <tr>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 800 }}>Criticidad</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 800 }}>Bodega / Punto</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 800 }}>Producto / Color / Talla</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 800, textAlign: 'right' }}>Stock / Mín</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 800, textAlign: 'right' }}>Déficit</th>
+                      <th style={{ padding: '0.75rem 1rem', fontWeight: 800 }}>Decisión / Origen Sugerido</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {alertItems.slice(0, 150).map(item => (
+                      <tr key={item.id} style={{ borderBottom: `1px solid ${borderColor}` }}>
+                        <td style={{ padding: '0.7rem 1rem' }}>
+                          <span style={{
+                            padding: '0.2rem 0.55rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 900,
+                            backgroundColor: item.level === 'agotado' ? '#fee2e2' : item.level === 'critico' ? '#ffedd5' : '#fef9c3',
+                            color: item.level === 'agotado' ? '#991b1b' : item.level === 'critico' ? '#9a3412' : '#854d0e'
+                          }}>
+                            {item.level === 'agotado' ? '🔴 AGOTADO' : item.level === 'critico' ? '🟠 CRÍTICO' : '🟡 BAJO'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '0.7rem 1rem', fontWeight: 700, color: textPrimary }}>
+                          {item.warehouses?.nombre_bodega || 'Bodega'}
+                        </td>
+                        <td style={{ padding: '0.7rem 1rem' }}>
+                          <div style={{ fontWeight: 800, color: textPrimary }}>{item.products?.nombre_producto || 'Prenda'}</div>
+                          <div style={{ fontSize: '0.73rem', color: textMuted }}>
+                            {item.colors?.nombre_color || 'Estándar'} · Talla <strong>{item.sizes?.codigo_talla || 'ST'}</strong>
+                          </div>
+                        </td>
+                        <td style={{ padding: '0.7rem 1rem', textAlign: 'right', fontWeight: 800 }}>
+                          <span style={{ color: item.qty <= 0 ? '#dc2626' : textPrimary }}>{item.qty}</span> / {item.min}
+                        </td>
+                        <td style={{ padding: '0.7rem 1rem', textAlign: 'right', fontWeight: 900, color: '#ef4444' }}>
+                          -{item.deficit} uds
+                        </td>
+                        <td style={{ padding: '0.7rem 1rem' }}>
+                          {item.sourceWarehouse ? (
+                            <span style={{ color: '#059669', fontWeight: 800, fontSize: '0.76rem' }}>
+                              ✓ Trasladar desde {item.sourceWarehouse} ({item.sourceQty} disp.)
+                            </span>
+                          ) : (
+                            <span style={{ color: '#d97706', fontWeight: 700, fontSize: '0.76rem' }}>
+                              ⚠️ Sin stock en Principal (Requiere Corte/Producción)
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {alertItems.length === 0 && (
+                      <tr><td colSpan={6} style={{ padding: '2.5rem', textAlign: 'center', color: textMuted }}>✓ No hay referencias por debajo del stock mínimo con los filtros actuales.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* PESTAÑA 6: INVENTORY INTELLIGENCE (ABC) */}
       {activeTab === 'analytics' && (
