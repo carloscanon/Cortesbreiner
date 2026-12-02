@@ -33,8 +33,8 @@ import {
 
 const BODEGA_RECHAZOS_ID = '710e4d52-771c-4ca5-a24b-83ba1aa9dc04';
 
-// Componente de renderizado de código de barras industrial con bwip-js
-function BarcodeCanvas({ text, height = 36, scale = 3 }: { text: string; height?: number; scale?: number }) {
+// Componente de renderizado de código de barras / QR industrial con bwip-js
+function BarcodeCanvas({ text, height = 36, scale = 3, isQR = false }: { text: string; height?: number; scale?: number; isQR?: boolean }) {
   const [imgSrc, setImgSrc] = useState<string>('');
 
   useEffect(() => {
@@ -42,25 +42,36 @@ function BarcodeCanvas({ text, height = 36, scale = 3 }: { text: string; height?
     const canvas = document.createElement('canvas');
     import('bwip-js').then((bwipjs) => {
       try {
-        bwipjs.toCanvas(canvas, {
-          bcid: 'code128',
-          text,
-          scale: Math.max(1, Math.min(5, scale || 3)),
-          height: Math.max(8, Math.round(height / 2.8)),
-          includetext: false,
-          paddingleft: 2,
-          paddingright: 2,
-          paddingtop: 1,
-          paddingbottom: 1,
-          backgroundcolor: 'ffffff',
-          barcolor: '000000',
-        });
+        if (isQR) {
+          bwipjs.toCanvas(canvas, {
+            bcid: 'qrcode',
+            text,
+            scale: Math.max(3, Math.min(6, scale || 4)),
+            includetext: false,
+            backgroundcolor: 'ffffff',
+            barcolor: '000000',
+          });
+        } else {
+          bwipjs.toCanvas(canvas, {
+            bcid: 'code128',
+            text,
+            scale: Math.max(1, Math.min(5, scale || 3)),
+            height: Math.max(8, Math.round(height / 2.8)),
+            includetext: false,
+            paddingleft: 2,
+            paddingright: 2,
+            paddingtop: 1,
+            paddingbottom: 1,
+            backgroundcolor: 'ffffff',
+            barcolor: '000000',
+          });
+        }
         setImgSrc(canvas.toDataURL('image/png'));
       } catch (e) {
         console.error('bwip-js rejection label error:', e);
       }
     });
-  }, [text, height, scale]);
+  }, [text, height, scale, isQR]);
 
   if (!imgSrc) {
     return (
@@ -194,7 +205,29 @@ export default function RejectionsWarehousePage() {
   });
   const [showTicketConfigMenu, setShowTicketConfigMenu] = useState(false);
 
-  // Cargar configuración guardada del ticket
+  // Configuración global de impresión (Ajustes -> Configuración de Impresión)
+  const [stickerConfig, setStickerConfig] = useState({
+    monochromeMode: false,
+    headerText: 'CORTES BREINER',
+    headerFontSize: 11,
+    refFontSize: 14,
+    refFontWeight: '900',
+    barcodeHeight: 55,
+    barcodeLineWidth: 2,
+    barcodeFontSize: 13,
+    barcodeType: 'code128',
+    fontFamily: 'system-ui',
+    alignment: 'center',
+    orientation: 'portrait',
+    columnsPerRow: 3,
+    stickerWidthMm: 50,
+    stickerHeightMm: 80,
+    gapMm: 2,
+    sizeFontSize: 18,
+    sizeBgColor: '#0f172a'
+  });
+
+  // Cargar configuración guardada del ticket y configuración global de Ajustes
   useEffect(() => {
     try {
       const saved = localStorage.getItem('rejections_ticket_config');
@@ -202,7 +235,142 @@ export default function RejectionsWarehousePage() {
         setTicketConfig(prev => ({ ...prev, ...JSON.parse(saved) }));
       }
     } catch (e) {}
+
+    supabase
+      .from('company_params')
+      .select('name, value')
+      .in('name', ['print_rejections_sticker_config', 'print_sticker_config'])
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          const rejConf = data.find((p: any) => p.name === 'print_rejections_sticker_config');
+          const genConf = data.find((p: any) => p.name === 'print_sticker_config');
+          const chosen = rejConf?.value ? rejConf : genConf;
+          if (chosen?.value) {
+            try {
+              setStickerConfig(prev => ({ ...prev, ...JSON.parse(chosen.value) }));
+            } catch (e) {}
+          }
+        }
+      });
   }, []);
+
+  // Imprimir stickers en tandas horizontales (por defecto 3 por fila) usando configuración de Ajustes
+  const handlePrintStickersBatch = async (garmentsToPrint: RejectedGarment[]) => {
+    if (!garmentsToPrint || garmentsToPrint.length === 0) {
+      alert('No hay prendas seleccionadas o filtradas para imprimir.');
+      return;
+    }
+
+    const printWin = window.open('', '_blank');
+    if (!printWin) {
+      alert('Por favor permita las ventanas emergentes (popups) para imprimir los stickers.');
+      return;
+    }
+
+    const bwipjs = await import('bwip-js');
+    const cols = Number(stickerConfig.columnsPerRow) || 3;
+    const widthMm = Number(stickerConfig.stickerWidthMm) || 50;
+    const heightMm = Number(stickerConfig.stickerHeightMm) || 80;
+    const gapMm = Number(stickerConfig.gapMm) ?? 2;
+    const isMono = !!stickerConfig.monochromeMode;
+
+    const isQR = stickerConfig.barcodeType === 'qr' || stickerConfig.barcodeType === 'qrcode';
+
+    const stickersHtml = garmentsToPrint.map((g) => {
+      let barcodeDataUrl = '';
+      try {
+        const canvas = document.createElement('canvas');
+        if (isQR) {
+          bwipjs.toCanvas(canvas, {
+            bcid: 'qrcode',
+            text: g.barcode || g.id.slice(0, 10),
+            scale: Math.max(2, Number(stickerConfig.barcodeLineWidth) || 3),
+            includetext: false
+          });
+        } else {
+          bwipjs.toCanvas(canvas, {
+            bcid: stickerConfig.barcodeType === 'code39' ? 'code39' : 'code128',
+            text: g.barcode || g.id.slice(0, 10),
+            scale: Math.max(1, Number(stickerConfig.barcodeLineWidth) || 2),
+            height: Math.max(8, Math.round((Number(stickerConfig.barcodeHeight) || 55) / 4)),
+            includetext: false
+          });
+        }
+        barcodeDataUrl = canvas.toDataURL('image/png');
+      } catch (e) {}
+
+      const bgBadge = isMono ? '#000000' : (stickerConfig.sizeBgColor || '#0f172a');
+      const defectStatus = g.status || 'Rechazada';
+
+      return `
+        <div class="sticker" style="
+          width: ${widthMm}mm;
+          height: ${heightMm}mm;
+          border: 1px dashed #cbd5e1;
+          padding: 2mm;
+          box-sizing: border-box;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          align-items: ${stickerConfig.alignment || 'center'};
+          text-align: ${stickerConfig.alignment === 'flex-start' ? 'left' : stickerConfig.alignment === 'flex-end' ? 'right' : 'center'};
+          overflow: hidden;
+          page-break-inside: avoid;
+        ">
+          <div style="font-size: ${stickerConfig.headerFontSize || 11}px; font-weight: 800; letter-spacing: 0.5px; color: #000; text-transform: uppercase;">
+            ${stickerConfig.headerText || 'CORTES BREINER'} · RECHAZO
+          </div>
+          <div style="font-size: ${stickerConfig.refFontSize || 14}px; font-weight: ${stickerConfig.refFontWeight || '900'}; color: #000; line-height: 1.15; margin: 1mm 0;">
+            ${g.reference_name || 'Prenda'}
+          </div>
+          <div style="display: flex; gap: 4px; align-items: center; justify-content: center; flex-wrap: wrap;">
+            <span style="font-size: 11px; font-weight: 800; color: #000;">${g.color_name || 'Estándar'}</span>
+            <span style="background: ${bgBadge}; color: #fff; padding: 1px 6px; border-radius: 4px; font-size: ${stickerConfig.sizeFontSize || 14}px; font-weight: 900;">
+              ${g.size_code || 'ST'}
+            </span>
+          </div>
+          <div style="font-size: 10px; font-weight: 800; color: ${isMono ? '#000' : '#b91c1c'}; text-transform: uppercase;">
+            ${defectStatus}
+          </div>
+          ${barcodeDataUrl ? `<img src="${barcodeDataUrl}" style="max-width: 95%; height: ${stickerConfig.barcodeHeight || 40}px; object-fit: contain;" />` : ''}
+          <div style="font-family: monospace; font-size: ${stickerConfig.barcodeFontSize || 12}px; font-weight: 900; color: #000;">
+            ${g.barcode || ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    printWin.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Stickers Bodega de Rechazos</title>
+          <style>
+            @page { margin: 2mm; }
+            body {
+              margin: 0;
+              padding: 2mm;
+              font-family: ${stickerConfig.fontFamily || 'system-ui, sans-serif'};
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            .grid {
+              display: grid;
+              grid-template-columns: repeat(${cols}, ${widthMm}mm);
+              gap: ${gapMm}mm;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="grid">${stickersHtml}</div>
+          <script>
+            window.onload = function() { setTimeout(function() { window.print(); }, 250); };
+          </script>
+        </body>
+      </html>
+    `);
+    printWin.document.close();
+  };
 
   const handleUpdateTicketConfig = (updates: Partial<typeof ticketConfig>) => {
     const updated = { ...ticketConfig, ...updates };
@@ -650,6 +818,33 @@ export default function RejectionsWarehousePage() {
           >
             <Download size={15} />
             Exportar CSV
+          </button>
+
+          <button
+            onClick={() => {
+              if (selectedGarmentIds.length === 0) {
+                alert('⚠️ Por favor selecciona al menos una prenda rechazada en la tabla para imprimir.');
+                return;
+              }
+              const selectedToPrint = garments.filter(g => selectedGarmentIds.includes(g.id));
+              handlePrintStickersBatch(selectedToPrint);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.6rem 1rem',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: selectedGarmentIds.length > 0 ? '#dc2626' : '#94a3b8',
+              color: 'white',
+              fontSize: '0.8rem',
+              fontWeight: '800',
+              cursor: 'pointer'
+            }}
+          >
+            <Printer size={15} />
+            Imprimir Stickers ({selectedGarmentIds.length} selec.)
           </button>
 
           <button
@@ -1296,7 +1491,7 @@ export default function RejectionsWarehousePage() {
 
                   {/* Código de barras industrial */}
                   <div style={{ margin: '0.2rem 0', display: 'flex', justifyContent: ticketConfig.textAlign === 'left' ? 'flex-start' : 'center' }}>
-                    <BarcodeCanvas text={showBarcodeModal.barcode} height={ticketConfig.barcodeHeight} scale={ticketConfig.barcodeScale || 3} />
+                    <BarcodeCanvas text={showBarcodeModal.barcode} height={ticketConfig.barcodeHeight} scale={ticketConfig.barcodeScale || 3} isQR={stickerConfig.barcodeType === 'qr' || stickerConfig.barcodeType === 'qrcode'} />
                   </div>
 
                   {ticketConfig.showBarcodeText && (
@@ -1356,7 +1551,7 @@ export default function RejectionsWarehousePage() {
                 {/* Botón de Impresión Directa */}
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => showBarcodeModal && handlePrintStickersBatch([showBarcodeModal])}
                   style={{
                     width: '100%',
                     maxWidth: `${Math.round(ticketConfig.widthMm * 5.2)}px`,

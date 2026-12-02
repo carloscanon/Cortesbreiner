@@ -122,7 +122,26 @@ export default function SettingsPage() {
   });
 
   // Relación de Despacho a Confección Configuration State
-  const [printSubTab, setPrintSubTab] = useState<'quality' | 'historical_labels' | 'sewing_despatch'>('quality');
+  const [printSubTab, setPrintSubTab] = useState<'quality' | 'historical_labels' | 'sewing_despatch' | 'rejections_labels'>('quality');
+  const [rejectionsStickerConfig, setRejectionsStickerConfig] = useState({
+    monochromeMode: false,
+    headerText: 'CORTES BREINER · RECHAZO',
+    headerFontSize: 11,
+    refFontSize: 14,
+    refFontWeight: '900',
+    barcodeHeight: 55,
+    barcodeLineWidth: 2,
+    barcodeFontSize: 13,
+    barcodeType: 'qr', // 'code128' | 'code39' | 'qr'
+    fontFamily: 'system-ui',
+    alignment: 'center',
+    columnsPerRow: 3,
+    stickerWidthMm: 50,
+    stickerHeightMm: 80,
+    gapMm: 2,
+    sizeFontSize: 16,
+    sizeBgColor: '#b91c1c'
+  });
   const [sewingDespatchConfig, setSewingDespatchConfig] = useState({
     monochromeMode: false,
     companyTitle: 'CORTES BREINER S.A.S.',
@@ -256,6 +275,12 @@ export default function SettingsPage() {
           if (despatchConf && despatchConf.value) {
             try {
               setSewingDespatchConfig(prev => ({ ...prev, ...JSON.parse(despatchConf.value) }));
+            } catch (e) {}
+          }
+          const rejectionsConf = data.find((p: any) => p.name === 'print_rejections_sticker_config');
+          if (rejectionsConf && rejectionsConf.value) {
+            try {
+              setRejectionsStickerConfig(prev => ({ ...prev, ...JSON.parse(rejectionsConf.value) }));
             } catch (e) {}
           }
         } else {
@@ -786,6 +811,15 @@ export default function SettingsPage() {
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                               action: 'update_param',
+                              name: 'print_rejections_sticker_config',
+                              value: JSON.stringify(rejectionsStickerConfig)
+                            })
+                          });
+                          await fetch('/api/settings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              action: 'update_param',
                               name: 'sewing_despatch_config',
                               value: JSON.stringify(sewingDespatchConfig)
                             })
@@ -858,6 +892,23 @@ export default function SettingsPage() {
                       }}
                     >
                       📄 Relación de Despacho a Confección
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPrintSubTab('rejections_labels')}
+                      style={{
+                        padding: '0.6rem 1.25rem',
+                        borderRadius: '8px',
+                        fontWeight: 800,
+                        fontSize: '0.85rem',
+                        cursor: 'pointer',
+                        border: 'none',
+                        backgroundColor: printSubTab === 'rejections_labels' ? '#dc2626' : '#f1f5f9',
+                        color: printSubTab === 'rejections_labels' ? 'white' : '#64748b',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      🏷️ Stickers Bodega de Rechazos
                     </button>
                   </div>
 
@@ -953,6 +1004,7 @@ export default function SettingsPage() {
                             >
                               <option value="code128">Code 128 (Ultra Nítido - Vector)</option>
                               <option value="code39">Code 39 Standard (Vector)</option>
+                              <option value="qr">Código QR (Matricial 2D)</option>
                               <option value="font39">Fuente Libre Barcode 39</option>
                               <option value="font128">Fuente Libre Barcode 128</option>
                             </select>
@@ -1811,6 +1863,117 @@ export default function SettingsPage() {
                       <p style={{ fontSize: '0.72rem', color: '#64748b', textAlign: 'center', marginTop: '1.5rem', maxWidth: '320px' }}>
                         💡 Activa o desactiva campos, ajusta colores y tamaños en la izquierda para personalizar la Relación de Despacho.
                       </p>
+                    </div>
+                  </div>
+                  )}
+
+                  {printSubTab === 'rejections_labels' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                      <div style={{ backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', borderRadius: '12px', padding: '1rem 1.25rem' }}>
+                        <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.9rem', fontWeight: 900, color: '#991b1b' }}>
+                          🏷️ Configuración de Stickers — Bodega de Rechazos
+                        </h4>
+                        <p style={{ margin: 0, fontSize: '0.76rem', color: '#7f1d1d' }}>
+                          Parametriza el tipo de código (QR o Barras), tandas horizontales (ej. 3 por fila) y dimensiones en milímetros.
+                        </p>
+                      </div>
+
+                      <div style={{ backgroundColor: '#f8fafc', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.3rem' }}>Tipo de Código</label>
+                            <select
+                              value={rejectionsStickerConfig.barcodeType}
+                              onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, barcodeType: e.target.value })}
+                              style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.82rem', fontWeight: 700 }}
+                            >
+                              <option value="qr">Código QR (Matricial 2D)</option>
+                              <option value="code128">Code 128 (Barras)</option>
+                              <option value="code39">Code 39 (Barras)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.3rem' }}>Stickers Horizontales (Columnas)</label>
+                            <select
+                              value={rejectionsStickerConfig.columnsPerRow}
+                              onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, columnsPerRow: Number(e.target.value) })}
+                              style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.82rem', fontWeight: 700 }}
+                            >
+                              <option value={1}>1 por fila</option>
+                              <option value={2}>2 por fila</option>
+                              <option value={3}>3 por fila (Tandas de 3)</option>
+                              <option value={4}>4 por fila</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.3rem' }}>Ancho (mm)</label>
+                            <input type="number" min={20} max={120} value={rejectionsStickerConfig.stickerWidthMm} onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, stickerWidthMm: Number(e.target.value) || 50 })} style={{ width: '100%', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border)' }} />
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.3rem' }}>Alto (mm)</label>
+                            <input type="number" min={20} max={120} value={rejectionsStickerConfig.stickerHeightMm} onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, stickerHeightMm: Number(e.target.value) || 80 })} style={{ width: '100%', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border)' }} />
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.3rem' }}>Separación (mm)</label>
+                            <input type="number" min={0} max={20} value={rejectionsStickerConfig.gapMm} onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, gapMm: Number(e.target.value) || 0 })} style={{ width: '100%', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border)' }} />
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.3rem' }}>Encabezado</label>
+                            <input type="text" value={rejectionsStickerConfig.headerText} onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, headerText: e.target.value })} style={{ width: '100%', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border)' }} />
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.3rem' }}>Tam. Código (px)</label>
+                            <input type="number" min={25} max={100} value={rejectionsStickerConfig.barcodeHeight} onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, barcodeHeight: Number(e.target.value) || 55 })} style={{ width: '100%', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border)' }} />
+                          </div>
+                        </div>
+
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}>
+                          <input type="checkbox" checked={!!rejectionsStickerConfig.monochromeMode} onChange={e => setRejectionsStickerConfig({ ...rejectionsStickerConfig, monochromeMode: e.target.checked })} />
+                          Modo Blanco y Negro (Impresora Térmica)
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Vista previa en vivo */}
+                    <div style={{ backgroundColor: '#f1f5f9', borderRadius: '14px', padding: '1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #cbd5e1' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748b', marginBottom: '1rem', textTransform: 'uppercase' }}>
+                        Vista Previa Sticker Rechazos ({rejectionsStickerConfig.columnsPerRow} por fila · {rejectionsStickerConfig.barcodeType === 'qr' ? 'QR' : 'Barras'})
+                      </span>
+                      <div style={{
+                        width: `${Math.min(240, rejectionsStickerConfig.stickerWidthMm * 3.2)}px`,
+                        minHeight: `${Math.min(280, rejectionsStickerConfig.stickerHeightMm * 2.8)}px`,
+                        backgroundColor: 'white',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '8px',
+                        padding: '0.75rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        textAlign: 'center',
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.06)'
+                      }}>
+                        <div style={{ fontSize: '10px', fontWeight: 800, color: '#0f172a' }}>{rejectionsStickerConfig.headerText}</div>
+                        <div style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>Body Francia Premium</div>
+                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 800 }}>NEGRO</span>
+                          <span style={{ backgroundColor: rejectionsStickerConfig.monochromeMode ? '#000' : rejectionsStickerConfig.sizeBgColor, color: 'white', padding: '1px 6px', borderRadius: '4px', fontSize: '12px', fontWeight: 900 }}>LXL</span>
+                        </div>
+                        <div style={{ fontSize: '10px', fontWeight: 800, color: rejectionsStickerConfig.monochromeMode ? '#000' : '#b91c1c' }}>RECHAZADA</div>
+                        {rejectionsStickerConfig.barcodeType === 'qr' ? (
+                          <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=0081983963" alt="QR Preview" style={{ width: `${Math.min(90, rejectionsStickerConfig.barcodeHeight * 1.3)}px`, height: `${Math.min(90, rejectionsStickerConfig.barcodeHeight * 1.3)}px` }} />
+                        ) : (
+                          <div style={{ fontFamily: 'monospace', fontSize: '20px', letterSpacing: '2px', fontWeight: 900 }}>||||||||||||||</div>
+                        )}
+                        <div style={{ fontFamily: 'monospace', fontSize: '11px', fontWeight: 800 }}>0081983963</div>
+                      </div>
                     </div>
                   </div>
                   )}
