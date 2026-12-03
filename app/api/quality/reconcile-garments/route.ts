@@ -22,7 +22,8 @@ export async function POST(req: Request) {
       savedInspectionId,
       rowApproved,
       rowRejected,
-      detailRows
+      detailRows,
+      preserveBarcodes = false
     } = body;
 
     if (!orderDetailId) {
@@ -47,62 +48,99 @@ export async function POST(req: Request) {
 
     const matchedGarmentIds = new Set<string>();
 
-    // 2. Reconciliar prendas individuales
-    (detailRows || []).forEach((row: any) => {
-      const approvedQty = Number(rowApproved?.[row.key]) || 0;
-      const rejectedQty = Number(rowRejected?.[row.key]) || 0;
-      const sizeCode = row.size || 'ST';
+    const isRefMatch = (garmentRef: string, rowProdName: string) => {
+      if (!garmentRef || !rowProdName) return false;
+      const gClean = garmentRef.replace(/\s*\[.*?\]/g, '').trim().toUpperCase();
+      const rClean = rowProdName.replace(/\s*\[.*?\]/g, '').trim().toUpperCase();
+      if (gClean === rClean) return true;
 
-      // Helper de coincidencia flexible de nombre de referencia
-      const isRefMatch = (garmentRef: string, rowProdName: string) => {
-        if (!garmentRef || !rowProdName) return false;
-        const gClean = garmentRef.replace(/\s*\[.*?\]/g, '').trim().toUpperCase();
-        const rClean = rowProdName.replace(/\s*\[.*?\]/g, '').trim().toUpperCase();
-        if (gClean === rClean) return true;
+      const gFirst = gClean.split(' ')[0];
+      const rFirst = rClean.split(' ')[0];
+      const gSecond = gClean.split(' ')[1] || '';
+      const rSecond = rClean.split(' ')[1] || '';
 
-        const gFirst = gClean.split(' ')[0];
-        const rFirst = rClean.split(' ')[0];
-        const gSecond = gClean.split(' ')[1] || '';
-        const rSecond = rClean.split(' ')[1] || '';
+      const gPrefix = (gFirst + ' ' + gSecond).trim();
+      const rPrefix = (rFirst + ' ' + rSecond).trim();
 
-        const gPrefix = (gFirst + ' ' + gSecond).trim();
-        const rPrefix = (rFirst + ' ' + rSecond).trim();
+      return gClean.includes(rPrefix) || rClean.includes(gPrefix) || (gFirst.length >= 3 && gFirst === rFirst);
+    };
 
-        return gClean.includes(rPrefix) || rClean.includes(gPrefix) || (gFirst.length >= 3 && gFirst === rFirst);
+    const isColorMatch = (garmentColor: string, rowColName: string) => {
+      const normalize = (val: string) => {
+        if (val.includes('6943')) return 'VERDE BOTELLA';
+        if (val.includes('60620')) return 'VERDE MILITAR';
+        return (val || '').replace(/\d+/g, '').replace(/[\/\-,]/g, ' ').trim().toUpperCase();
       };
+      const gClean = normalize(garmentColor || '');
+      const rClean = normalize(rowColName || '');
+      if (!gClean || !rClean) return true;
+      if (gClean === rClean) return true;
+      if (gClean.includes('VERDE') || rClean.includes('VERDE')) {
+        return gClean === rClean;
+      }
+      const gFirst = gClean.split(' ')[0];
+      const rFirst = rClean.split(' ')[0];
+      return gClean.includes(rClean) || rClean.includes(gClean) || (gFirst.length >= 3 && gFirst === rFirst);
+    };
 
-      const isColorMatch = (garmentColor: string, rowColName: string) => {
-        const gClean = (garmentColor || '').replace(/\d+/g, '').replace(/[\/\-,]/g, ' ').trim().toUpperCase();
-        const rClean = (rowColName || '').replace(/\d+/g, '').replace(/[\/\-,]/g, ' ').trim().toUpperCase();
-        if (!gClean || !rClean) return true;
-        if (gClean === rClean) return true;
-        if (gClean.includes('VERDE') || rClean.includes('VERDE')) {
-          return gClean === rClean;
-        }
-        const gFirst = gClean.split(' ')[0];
-        const rFirst = rClean.split(' ')[0];
-        return gClean.includes(rClean) || rClean.includes(gClean) || (gFirst.length >= 3 && gFirst === rFirst);
-      };
-
-      // Filtrar existentes no procesadas previamente para esta combinación
+    // Pass 1: Reclamar primero todas las coincidencias exactas (ref + color + talla) para todas las filas
+    const rowContexts: Array<{ row: any; existing: any[]; targets: string[] }> = (detailRows || []).map((row: any) => {
       const existing = (garments || []).filter(g =>
         !matchedGarmentIds.has(g.id) &&
         isRefMatch(g.reference_name || '', row.productName || '') &&
         isColorMatch(g.color_name || '', row.colorName || '') &&
         (g.size_code || '').toUpperCase().trim() === (row.size || '').toUpperCase().trim()
       );
-
-      // Registrar los IDs emparejados para no volver a asociarlos a otras filas
       existing.forEach(g => matchedGarmentIds.add(g.id));
+
+      const approvedQty = Number(rowApproved?.[row.key]) || 0;
+      const rejectedQty = Number(rowRejected?.[row.key]) || 0;
+      const plannedQty = Number(row.quantity ?? row.qty ?? 0);
 
       const targets: string[] = [];
       for (let i = 0; i < approvedQty; i++) targets.push('Aprobada');
       for (let i = 0; i < rejectedQty; i++) targets.push('Rechazada');
+      if (preserveBarcodes && targets.length === 0 && plannedQty > 0) {
+        for (let i = 0; i < plannedQty; i++) targets.push('__KEEP_STATUS__');
+      }
 
+      return { row, existing, targets };
+    });
+
+    // Pass 2: Si preserveBarcodes es true, reasignar prendas sin emparejar (ej. antiguo 'VERDE') por talla/base-color
+    if (preserveBarcodes) {
+      rowContexts.forEach(({ row, existing, targets }) => {
+        if (existing.length < targets.length) {
+          const needed = targets.length - existing.length;
+          const rowSize = (row.size || '').toUpperCase().trim();
+          const rowBaseWord = (row.colorName || '').trim().toUpperCase().split(' ')[0];
+          const candidates = (garments || []).filter(g =>
+            !matchedGarmentIds.has(g.id) &&
+            (g.size_code || '').toUpperCase().trim() === rowSize
+          );
+          // Priorizar las prendas cuyo color actual comparte palabra base (ej. 'VERDE' -> 'VERDE BOTELLA')
+          candidates.sort((a, b) => {
+            const aMatch = rowBaseWord && (a.color_name || '').toUpperCase().includes(rowBaseWord) ? 0 : 1;
+            const bMatch = rowBaseWord && (b.color_name || '').toUpperCase().includes(rowBaseWord) ? 0 : 1;
+            return aMatch - bMatch;
+          });
+          const fallbackMatches = candidates.slice(0, needed);
+          fallbackMatches.forEach(g => {
+            matchedGarmentIds.add(g.id);
+            existing.push(g);
+          });
+        }
+      });
+    }
+
+    // 2. Reconciliar prendas individuales
+    rowContexts.forEach(({ row, existing, targets }) => {
+      const sizeCode = row.size || 'ST';
       const maxLen = Math.max(existing.length, targets.length);
       for (let i = 0; i < maxLen; i++) {
         const g = existing[i];
-        const targetStatus = targets[i];
+        const rawTarget = targets[i];
+        const targetStatus = rawTarget === '__KEEP_STATUS__' ? (g?.status || 'Aprobada') : rawTarget;
 
         const BODEGA_RECHAZOS_ID = '710e4d52-771c-4ca5-a24b-83ba1aa9dc04';
         const BODEGA_TRANSITO_ID = 'a7de052c-cff0-46a4-989d-ed6eaab21a0e';
@@ -113,7 +151,7 @@ export async function POST(req: Request) {
           const effectiveColor = (row.colorName || g.color_name || 'Color Único').trim();
           const colorNeedsUpdate = !g.color_name || (row.colorName && g.color_name !== row.colorName);
           const needsUpdate = g.status !== targetStatus || 
-            (targetStatus === 'Rechazada' && g.warehouse_id !== BODEGA_RECHAZOS_ID) || 
+            (!preserveBarcodes && targetStatus === 'Rechazada' && g.warehouse_id !== BODEGA_RECHAZOS_ID) || 
             (savedInspectionId && g.quality_inspection_id !== savedInspectionId) ||
             colorNeedsUpdate;
             
@@ -126,7 +164,7 @@ export async function POST(req: Request) {
               color_name: effectiveColor
             });
           }
-        } else if (targetStatus) {
+        } else if (targetStatus && !preserveBarcodes) {
           // No existe: INSERT
           const effectiveColor = (row.colorName || 'Color Único').trim();
           inserts.push({
@@ -141,7 +179,7 @@ export async function POST(req: Request) {
             defect_checklist: {},
             warehouse_id: assignedWarehouseId
           });
-        } else if (g) {
+        } else if (g && !preserveBarcodes) {
           // No hay target: DELETE
           deletes.push(g.id);
         }
@@ -222,7 +260,7 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, updatedCount: updates.length });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Error interno.' }, { status: 500 });
   }

@@ -1285,7 +1285,8 @@ export default function FinishedGoodsInventory() {
       if (isBarcode) {
         query = query.eq('barcode', locatorSearch.trim());
       } else {
-        query = query.ilike('reference_name', `%${locatorSearch.trim()}%`);
+        const term = locatorSearch.trim().replace(/,/g, ' ');
+        query = query.or(`reference_name.ilike.%${term}%,color_name.ilike.%${term}%`);
       }
 
       const { data, error } = await query;
@@ -1310,7 +1311,12 @@ export default function FinishedGoodsInventory() {
           .single();
         if (data?.reference_name) {
           setResolvedBarcodeRef(data.reference_name);
-          const colorFound = colors.find(c => c.nombre_color?.toLowerCase() === data.color_name?.toLowerCase());
+          const colorFound = colors.find(c =>
+            c.nombre_color?.toLowerCase() === data.color_name?.toLowerCase() ||
+            c.name?.toLowerCase() === data.color_name?.toLowerCase()
+          ) || colors.find(c =>
+            data.color_name && c.nombre_color?.toLowerCase().includes(data.color_name.toLowerCase())
+          );
           const sizeFound = sizes.find(s => s.codigo_talla?.toLowerCase() === data.size_code?.toLowerCase());
           setResolvedBarcodeColorId(colorFound?.id || null);
           setResolvedBarcodeSizeId(sizeFound?.id || null);

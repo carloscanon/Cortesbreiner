@@ -88,7 +88,7 @@ export async function syncQualityApprovalToInventory(inspectionId: string) {
 
     // Cargar maestros de tallas y colores para resolver ids
     const { data: sizes } = await supabase.from('sizes').select('id, codigo_talla');
-    const { data: colors } = await supabase.from('colors').select('id, nombre_color, codigo_color');
+    const { data: colors } = await supabase.from('colors').select('id, name, nombre_color, codigo_color');
     const { data: products } = await supabase.from('products').select('id, nombre_producto, name');
 
     const sizeMap = new Map(sizes?.map(s => [s.codigo_talla.toUpperCase().trim(), s.id]));
@@ -103,8 +103,11 @@ export async function syncQualityApprovalToInventory(inspectionId: string) {
       const clean = colorStr.toUpperCase().trim();
       const validColors = (colors || []).filter(c => c.nombre_color && c.nombre_color.trim().length >= 3);
 
-      // 1. Exact match by name
-      let found = validColors.find(c => c.nombre_color.toUpperCase().trim() === clean);
+      // 1. Exact match by name / nombre_color
+      let found = validColors.find(c =>
+        c.nombre_color.toUpperCase().trim() === clean ||
+        (c as any).name?.toUpperCase().trim() === clean
+      );
       if (found) return found.id;
 
       // 2. Match by numeric code if present in the string (e.g. "AZUL OSC 5102" -> code "5102")

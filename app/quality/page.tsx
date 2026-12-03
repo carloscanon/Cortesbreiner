@@ -579,7 +579,7 @@ export default function QualityPage() {
     setLoadingGarments(false);
   };
 
-  const generateIndividualGarments = async () => {
+  const generateIndividualGarments = async (preserveBarcodes: boolean = false) => {
     if (!orderDetail) return;
     setLoadingGarments(true);
     const isSewingOrder = !!orderDetail.sewing_order_sizes;
@@ -596,14 +596,15 @@ export default function QualityPage() {
           savedInspectionId: editingId || null,
           rowApproved,
           rowRejected,
-          detailRows
+          detailRows,
+          preserveBarcodes
         })
       });
       const data = await res.json();
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Error al reconciliar prendas.');
       }
-      alert('✅ Prendas individuales actualizadas exitosamente.');
+      alert(`✅ Prendas individuales actualizadas exitosamente (${data.updatedCount ?? 0} actualizadas).`);
       await fetchIndividualGarments(orderDetail.id, isSewingOrder, detailRows);
     } catch (err: any) {
       alert('Error al generar/actualizar prendas: ' + err.message);
@@ -834,6 +835,8 @@ export default function QualityPage() {
 
     const cleanColorUnified = (rawColorString: string) => {
       if (!rawColorString) return '—';
+      if (rawColorString.includes('6943')) return 'VERDE BOTELLA';
+      if (rawColorString.includes('60620')) return 'VERDE MILITAR';
       let s = rawColorString.replace(/JABON\s*\/?,?\s*/gi, '').trim();
       s = s.replace(/\d+/g, '').replace(/[\/\-,]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
       if (s.startsWith('VERDE BOTELLA') || s.startsWith('VERDE BOT')) return 'VERDE BOTELLA';
@@ -884,7 +887,11 @@ export default function QualityPage() {
           }
         }
 
-        const colorName = cleanColorUnified(rawColorString || colorObj?.nombre_color || '');
+        let colorName = cleanColorUnified(rawColorString || colorObj?.nombre_color || '');
+        if (colorName === 'VERDE') {
+          if (rawFabricName.includes('6943')) colorName = 'VERDE BOTELLA';
+          else if (rawFabricName.includes('60620')) colorName = 'VERDE MILITAR';
+        }
         const colorHex = colorObj?.hex_color || localColor?.hex_color || '';
 
         const categoryObj = categories.find((cat: any) => String(cat.id) === String(prod?.category_id)) || prod?.categories;
@@ -3708,7 +3715,7 @@ export default function QualityPage() {
                         </div>
                         {individualGarments.length === 0 ? (
                           <div style={{ textAlign: 'center' }}>
-                            <button onClick={generateIndividualGarments} disabled={loadingGarments || rowTotalApproved === 0} className="btn"
+                            <button onClick={() => generateIndividualGarments(false)} disabled={loadingGarments || rowTotalApproved === 0} className="btn"
                               style={{ fontSize: '0.82rem', fontWeight: '900', padding: '0.7rem 2rem', backgroundColor: '#80082E', color: 'white', border: 'none', borderRadius: '8px', cursor: rowTotalApproved === 0 ? 'not-allowed' : 'pointer', opacity: rowTotalApproved === 0 ? 0.5 : 1 }}>
                               {loadingGarments ? '⏳ Generando etiquetas...' : `⚙️ Generar ${rowTotalApproved} Etiquetas Aprobadas`}
                             </button>
@@ -3720,6 +3727,15 @@ export default function QualityPage() {
                               ✓ {individualGarments.length} etiquetas generadas.
                             </div>
                             <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                              {isSuperAdmin && (
+                                <button type="button"
+                                  onClick={() => generateIndividualGarments(true)}
+                                  disabled={loadingGarments}
+                                  title="Acción exclusiva de SuperAdmin: Actualiza colores y metadatos de las etiquetas existentes sin cambiar sus códigos de barras"
+                                  style={{ fontSize: '0.78rem', fontWeight: '800', padding: '0.55rem 1.25rem', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '8px', cursor: loadingGarments ? 'not-allowed' : 'pointer', opacity: loadingGarments ? 0.6 : 1 }}>
+                                  {loadingGarments ? '⏳ Actualizando...' : '🔄 Actualizar Info Etiquetas (SuperAdmin)'}
+                                </button>
+                              )}
                               <button type="button"
                                 onClick={() => printLabelsForInspection({ 
                                   sewing_order_id: orderDetail?.sewing_order_sizes ? orderDetail.id : null, 
