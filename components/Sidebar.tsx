@@ -44,6 +44,7 @@ const allMenuItems = [
   { icon: AlertTriangle, label: 'Bodega de Rechazos', href: '/inventory/rejections', module: 'quality' },
   { icon: CreditCard, label: 'Pagos Talleres', href: '/payments', module: 'payments' },
   { icon: DollarSign, label: 'Módulo Financiero', href: '/financial', module: 'financial' },
+  { icon: ShoppingBag, label: 'Brainer Shop', href: '/shop', module: 'shop' },
   { icon: History, label: 'Históricos', href: '/history', module: 'inventory' },
 ];
 
@@ -121,6 +122,19 @@ export default function Sidebar() {
   ) && !allowedModules.some(m => ['payments', 'financial', 'orders', 'cutting', 'sewing', 'quality', 'inventory'].includes(m));
 
   const isSuperAdmin = roleNameLower.includes('super');
+  const isShopUser = roleNameLower.includes('shop');
+
+  const shopMenuItems = [
+    { icon: ShoppingBag, label: 'Torre de Control', href: '/shop', module: 'shop' },
+    { icon: Package, label: 'Pedidos Shopify', href: '/shop/orders', module: 'shop' },
+    { icon: Layers, label: 'Catálogo', href: '/shop/catalog', module: 'shop' },
+    { icon: Building2, label: 'Inventario Omnicanal', href: '/shop/inventory', module: 'shop' },
+    { icon: Truck, label: 'Abastecimiento', href: '/shop/sourcing', module: 'shop' },
+    { icon: ShieldCheck, label: 'Packing', href: '/shop/packing', module: 'shop' },
+    { icon: Activity, label: 'Despachos', href: '/shop/shipping', module: 'shop' },
+    { icon: Database, label: 'Conector Shopify', href: '/shop/integrations', module: 'shop' },
+    { icon: Settings, label: 'Reglas', href: '/shop/settings', module: 'shop' },
+  ];
 
   const tallerMenuItems = [
     { icon: LayoutDashboard, label: 'Dashboard', href: '/', module: 'dashboard' },
@@ -137,9 +151,12 @@ export default function Sidebar() {
     ? tallerMenuItems
     : isStrictPOS
       ? posMenuItems
-      : isSuperAdmin
-        ? allMenuItems
+      : isShopUser
+        ? shopMenuItems
+        : isSuperAdmin
+          ? allMenuItems
         : allMenuItems.filter(item => {
+            if (item.module === 'shop') return false;
             if (item.module === 'inventory') {
               return allowedModules.includes('inventory') || allowedModules.includes('inventory_finished');
             }

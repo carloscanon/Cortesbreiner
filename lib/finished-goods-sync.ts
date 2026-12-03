@@ -347,7 +347,9 @@ export async function syncQualityApprovalToInventory(inspectionId: string) {
     if (garments && garments.length > 0) {
       // Filtrar únicamente prendas que NO han sido vendidas y que siguen en Tránsito o sin bodega
       const garmentsToMove = garments.filter(g => {
-        const isSold = (g.defect_checklist && (g.defect_checklist as any).is_sold) || (g.notes && g.notes.toLowerCase().includes('venta pos')) || g.status === 'Vendida' || g.status === 'vendido';
+        const dc = g.defect_checklist as any;
+        const isRestored = dc && dc.is_sold === false;
+        const isSold = !isRestored && ((dc && (dc.is_sold === true || dc.sale_id || dc.sold_at)) || (g.notes && g.notes.toLowerCase().includes('venta pos')) || g.status === 'Vendida' || g.status === 'vendido');
         if (isSold) return false;
         return g.warehouse_id === BODEGA_TRANSITO_ID || !g.warehouse_id;
       });
@@ -366,7 +368,8 @@ export async function syncQualityApprovalToInventory(inspectionId: string) {
 
       // Asegurar que las prendas vendidas permanezcan fuera de bodega
       const garmentsSold = garments.filter(g => {
-        return (g.defect_checklist && (g.defect_checklist as any).is_sold) || (g.notes && g.notes.toLowerCase().includes('venta pos'));
+        const dc = g.defect_checklist as any;
+        return (dc && dc.is_sold !== false && (dc.is_sold === true || dc.sale_id || dc.sold_at)) || (g.notes && g.notes.toLowerCase().includes('venta pos'));
       });
       if (garmentsSold.length > 0) {
         const soldIds = garmentsSold.map(g => g.id);

@@ -511,7 +511,7 @@ export default function MastersPage({ isEmbed = false }: { isEmbed?: boolean }) 
             const count = (allProds?.length || 0) + 1;
             const refCode = `REF-${count.toString().padStart(4, '0')}`;
             
-            await supabase.from('products').insert([{
+            const { data: createdProd } = await supabase.from('products').insert([{
               nombre_producto: newCat.categoria,
               codigo_referencia: refCode,
               category_id: newCat.id,
@@ -521,7 +521,21 @@ export default function MastersPage({ isEmbed = false }: { isEmbed?: boolean }) 
               precio: 0,
               precio_con_iva: 0,
               estado: 'activo'
-            }]);
+            }]).select('id').single();
+
+            // Vincular automáticamente la nueva categoría/producto a todas las listas de precios activas
+            if (createdProd?.id) {
+              const { data: allLists } = await supabase.from('price_lists').select('id');
+              if (allLists && allLists.length > 0) {
+                await supabase.from('price_list_items').insert(
+                  allLists.map((pl: any) => ({
+                    price_list_id: pl.id,
+                    product_id: createdProd.id,
+                    precio: 0
+                  }))
+                );
+              }
+            }
           }
         } else if (activeTab === 'products') {
           const { data: newProd, error: prodErr } = await supabase.from(config.table).insert([payload]).select().single();

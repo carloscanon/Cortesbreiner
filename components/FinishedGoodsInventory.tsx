@@ -4259,7 +4259,11 @@ export default function FinishedGoodsInventory() {
                               const isSold = !isRestored && (
                                 g.status === 'Vendido' || 
                                 g.status === 'vendido' ||
-                                (g.defect_checklist && typeof g.defect_checklist === 'object' && g.defect_checklist.is_sold === true) ||
+                                (g.defect_checklist && typeof g.defect_checklist === 'object' && (
+                                  g.defect_checklist.is_sold === true ||
+                                  Boolean(g.defect_checklist.sale_id) ||
+                                  Boolean(g.defect_checklist.sold_at)
+                                )) ||
                                 (typeof g.notes === 'string' && g.notes.toLowerCase().includes('vendid')) ||
                                 (!g.warehouse_id && !g.store_id && typeof g.notes === 'string' && g.notes.toLowerCase().includes('pos'))
                               );
@@ -4300,7 +4304,11 @@ export default function FinishedGoodsInventory() {
                               const isSold = !isRestored && (
                                 g.status === 'Vendido' || 
                                 g.status === 'vendido' ||
-                                (g.defect_checklist && typeof g.defect_checklist === 'object' && g.defect_checklist.is_sold === true) ||
+                                (g.defect_checklist && typeof g.defect_checklist === 'object' && (
+                                  g.defect_checklist.is_sold === true ||
+                                  Boolean(g.defect_checklist.sale_id) ||
+                                  Boolean(g.defect_checklist.sold_at)
+                                )) ||
                                 (typeof g.notes === 'string' && g.notes.toLowerCase().includes('vendid')) ||
                                 (!g.warehouse_id && !g.store_id && typeof g.notes === 'string' && g.notes.toLowerCase().includes('pos'))
                               );

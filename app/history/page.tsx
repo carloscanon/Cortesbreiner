@@ -36,7 +36,7 @@ async function fetchAllPages(queryBuilder: any, maxRecords = 50000) {
 }
 
 export default function HistoryModulePage() {
-  const [activeTab, setActiveTab] = useState<'transfers' | 'sales'>('transfers');
+  const [activeTab, setActiveTab] = useState<'transfers' | 'sales' | 'rejections'>('transfers');
   const [loading, setLoading] = useState(true);
 
   // Catalogs
@@ -46,6 +46,7 @@ export default function HistoryModulePage() {
   // Data
   const [transfers, setTransfers] = useState<any[]>([]);
   const [sales, setSales] = useState<any[]>([]);
+  const [rejectedHistory, setRejectedHistory] = useState<any[]>([]);
 
   // Filters: Transfers
   const [txSearch, setTxSearch] = useState('');
@@ -424,6 +425,35 @@ export default function HistoryModulePage() {
         >
           <ShoppingBag size={18} /> Discriminación de Ventas Importantes ({sales.length})
         </button>
+
+        <button
+          onClick={async () => {
+            setActiveTab('rejections');
+            const { data } = await supabase
+              .from('individual_garments')
+              .select('id, barcode, reference_name, color_name, size_code, status, notes, updated_at')
+              .or('notes.ilike.%Liquidado a Taller%,status.eq.Rechazada')
+              .order('updated_at', { ascending: false })
+              .limit(300);
+            setRejectedHistory(data || []);
+          }}
+          style={{
+            padding: '0.75rem 1.25rem',
+            borderRadius: '12px',
+            border: '1.5px solid',
+            borderColor: activeTab === 'rejections' ? '#d97706' : '#e2e8f0',
+            backgroundColor: activeTab === 'rejections' ? '#d97706' : 'white',
+            color: activeTab === 'rejections' ? 'white' : '#334155',
+            fontWeight: '800',
+            fontSize: '0.9rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem'
+          }}
+        >
+          ⚠️ Rechazos Liquidados ({rejectedHistory.length})
+        </button>
       </div>
 
       {/* TAB 1: HISTÓRICO DE TRASLADOS */}
@@ -574,6 +604,42 @@ export default function HistoryModulePage() {
       )}
 
       {/* TAB 2: DISCRIMINACIÓN DE VENTAS IMPORTANTES */}
+      {activeTab === 'rejections' && (
+        <div className="card" style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: 'white' }}>
+          <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', fontWeight: '900', color: '#0f172a' }}>
+            Histórico de Productos Rechazados y Liquidados
+          </h3>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+              <thead>
+                <tr style={{ backgroundColor: '#f8fafc', textAlign: 'left', borderBottom: '1px solid #e2e8f0' }}>
+                  <th style={{ padding: '0.6rem' }}>Código</th>
+                  <th style={{ padding: '0.6rem' }}>Referencia</th>
+                  <th style={{ padding: '0.6rem' }}>Color / Talla</th>
+                  <th style={{ padding: '0.6rem' }}>Estado</th>
+                  <th style={{ padding: '0.6rem' }}>Detalle / Liquidación</th>
+                  <th style={{ padding: '0.6rem' }}>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rejectedHistory.length === 0 ? (
+                  <tr><td colSpan={6} style={{ padding: '1rem', textAlign: 'center', color: '#64748b' }}>Sin registros de rechazos liquidados.</td></tr>
+                ) : rejectedHistory.map((g: any) => (
+                  <tr key={g.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '0.6rem', fontFamily: 'monospace', fontWeight: '700' }}>{g.barcode}</td>
+                    <td style={{ padding: '0.6rem' }}>{g.reference_name}</td>
+                    <td style={{ padding: '0.6rem' }}>{g.color_name} / {g.size_code}</td>
+                    <td style={{ padding: '0.6rem', fontWeight: '800' }}>{g.status}</td>
+                    <td style={{ padding: '0.6rem', color: '#475569' }}>{g.notes || '—'}</td>
+                    <td style={{ padding: '0.6rem', color: '#64748b' }}>{g.updated_at ? new Date(g.updated_at).toLocaleString('es-CO') : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {activeTab === 'sales' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Filtros Ventas */}

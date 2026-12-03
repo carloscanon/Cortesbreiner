@@ -122,7 +122,11 @@ export async function POST(request: Request) {
 
           // Verificar si ya fue vendida o facturada
           const isAlreadySold = !isRestored && (
-            (g.defect_checklist && typeof g.defect_checklist === 'object' && g.defect_checklist.is_sold === true) ||
+            (g.defect_checklist && typeof g.defect_checklist === 'object' && (
+              g.defect_checklist.is_sold === true ||
+              Boolean(g.defect_checklist.sale_id) ||
+              Boolean(g.defect_checklist.sold_at)
+            )) ||
             (typeof g.notes === 'string' && (
               g.notes.toLowerCase().includes('venta pos') || 
               g.notes.toLowerCase().includes('vendid') || 
@@ -219,22 +223,22 @@ export async function POST(request: Request) {
       });
     });
 
-    let updateGarmentsPromise: Promise<any> = Promise.resolve();
+    let updateGarmentsPromise: Promise<any> = Promise.resolve({ error: null });
     if (allDirectBarcodes.length > 0) {
       updateGarmentsPromise = Promise.resolve(supabase
         .from('individual_garments')
         .update({
           warehouse_id: null,
           store_id: null,
+          status: 'Aprobada',
           defect_checklist: {
-            is_sold: true,
             sale_id: newSale.id,
             consecutive: newSale.consecutive,
             doc_ref: docRef,
             sold_at: new Date().toISOString()
           },
           updated_at: new Date().toISOString(),
-          notes: `${docRef} - Vendedor: ${vendedor}`
+          notes: `${docRef} - Vendida - Vendedor: ${vendedor}`
         })
         .in('barcode', allDirectBarcodes));
     }
@@ -304,12 +308,16 @@ export async function POST(request: Request) {
     }
 
     // Ejecutar en paralelo todas las operaciones en lote (Batch Parallelism)
-    await Promise.all([
+    const [itemsRes, payRes, garmRes] = await Promise.all([
       insertItemsPromise,
       insertPaymentsPromise,
       updateGarmentsPromise,
       Promise.all(stockPromises)
     ]);
+
+    if (itemsRes?.error) throw new Error('Error guardando ítems de venta: ' + itemsRes.error.message);
+    if (payRes?.error) throw new Error('Error guardando pagos de venta: ' + payRes.error.message);
+    if (garmRes?.error) throw new Error('Error actualizando prendas vendidas: ' + garmRes.error.message);
 
     // Insertar Kardex en lote si hubo movimientos
     if (kardexBatch.length > 0) {

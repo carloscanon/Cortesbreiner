@@ -53,6 +53,16 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     if (!loading && user && pathname === '/financial' && !isSuperAdmin && !isTreasurer) {
       router.push('/');
     }
+    // Restrict Brainer Shop users to /shop/* and /help
+    const isShopUser = roleNameLower.includes('shop');
+    if (!loading && user && isShopUser && !pathname?.startsWith('/shop') && pathname !== '/help') {
+      router.push('/shop');
+    }
+    // SEG-001 / SEG-003: Brainer Shop (/shop) exclusivo para SuperAdministrador y rol Brainer Shop
+    const isStrictSuperAdmin = roleNameLower.includes('super') || roleNameLower.includes('admin master') || profile?.role_id === 'superadmin';
+    if (!loading && user && pathname?.startsWith('/shop') && !isStrictSuperAdmin && !isShopUser) {
+      router.push('/');
+    }
   }, [user, profile, loading, pathname, router]);
 
   const isProfileLoading = user && !profile && loading;

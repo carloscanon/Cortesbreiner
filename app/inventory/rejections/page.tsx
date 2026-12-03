@@ -663,11 +663,20 @@ export default function RejectionsWarehousePage() {
         }
       }
 
-      // 2. Mark garments notes as audited
+      // 2. Mover prendas rechazadas liquidadas a Bodega Principal 101 y marcarlas para Histórico
+      const BODEGA_PRINCIPAL_101_ID = '65797b78-39c1-4078-9475-80d7385823a6';
+      const settledAt = new Date().toISOString();
       await supabase.from('individual_garments')
         .update({
-          notes: `[Liquidado a Taller] Sanción aplicada -$${descUnit}/ud. ${new Date().toLocaleDateString('es-CO')}`,
-          updated_at: new Date().toISOString()
+          warehouse_id: BODEGA_PRINCIPAL_101_ID,
+          status: 'Aprobada',
+          defect_checklist: {
+            rejection_settled: true,
+            settled_at: settledAt,
+            discount_unit: descUnit
+          },
+          notes: `[Liquidado a Taller → Bodega 101] Sanción aplicada -$${descUnit}/ud. ${new Date().toLocaleDateString('es-CO')}`,
+          updated_at: settledAt
         })
         .in('id', orderGarments.filter(g => g.status === 'Rechazada').map(g => g.id));
 

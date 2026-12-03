@@ -805,6 +805,7 @@ export default function POSPage() {
           if (g.status === 'Vendido' || g.status === 'vendido') return false;
           if (g.defect_checklist && typeof g.defect_checklist === 'object') {
             if (g.defect_checklist.is_sold === true || g.defect_checklist.is_sold === 'true') return false;
+            if (g.defect_checklist.is_sold !== false && (g.defect_checklist.sale_id || g.defect_checklist.sold_at)) return false;
           }
           return true;
         });
@@ -2621,16 +2622,15 @@ export default function POSPage() {
         if (directBarcodes.length > 0) {
           await supabase.from('individual_garments')
             .update({ 
-              status: 'vendido',
+              status: 'Aprobada',
               warehouse_id: null,
               store_id: null,
               defect_checklist: {
-                is_sold: true,
                 doc_ref: docRef,
                 sold_at: new Date().toISOString()
               },
               updated_at: new Date().toISOString(),
-              notes: `${docRef} - Vendedor: ${vendedor || 'Vendedor'}` 
+              notes: `${docRef} - Vendida - Vendedor: ${vendedor || 'Vendedor'}` 
             })
             .in('barcode', directBarcodes);
           remainingQtyToDeduct = Math.max(0, remainingQtyToDeduct - directBarcodes.length);
@@ -2681,16 +2681,15 @@ export default function POSPage() {
             const ids = matchedGarments.map(g => g.id);
             await supabase.from('individual_garments')
               .update({ 
-                status: 'vendido',
+                status: 'Aprobada',
                 warehouse_id: null,
                 store_id: null,
                 defect_checklist: {
-                  is_sold: true,
                   doc_ref: docRef,
                   sold_at: new Date().toISOString()
                 },
                 updated_at: new Date().toISOString(),
-                notes: `${docRef} - Vendedor: ${vendedor || 'Vendedor'}` 
+                notes: `${docRef} - Vendida - Vendedor: ${vendedor || 'Vendedor'}` 
               })
               .in('id', ids);
           }
@@ -3184,7 +3183,11 @@ export default function POSPage() {
         const isAlreadySold = !isRestored && (
           garment.status === 'Vendido' || 
           garment.status === 'vendido' ||
-          (garment.defect_checklist && typeof garment.defect_checklist === 'object' && garment.defect_checklist.is_sold === true) ||
+          (garment.defect_checklist && typeof garment.defect_checklist === 'object' && (
+            garment.defect_checklist.is_sold === true ||
+            Boolean(garment.defect_checklist.sale_id) ||
+            Boolean(garment.defect_checklist.sold_at)
+          )) ||
           (typeof garment.notes === 'string' && garment.notes.toLowerCase().includes('vendid')) ||
           (!garment.warehouse_id && !garment.store_id && typeof garment.notes === 'string' && garment.notes.toLowerCase().includes('pos'))
         );
@@ -3194,6 +3197,23 @@ export default function POSPage() {
             success: false,
             barcode: garmentBarcode,
             message: `⚠️ La prenda con código "${garmentBarcode}" ya fue VENDIDA (${garment.notes || 'Estado: Vendido'}). No está disponible en bodega ni tienda.`
+          };
+        }
+
+        // Doble verificación contra pos_sales completadas para evitar desfase si individual_garments no se actualizó
+        const { data: existingSale } = await supabase
+          .from('pos_sales')
+          .select('id, consecutive')
+          .eq('estado', 'completada')
+          .ilike('observaciones', `%${garmentBarcode}%`)
+          .limit(1)
+          .maybeSingle();
+
+        if (existingSale) {
+          return {
+            success: false,
+            barcode: garmentBarcode,
+            message: `⛔ La prenda con código "${garmentBarcode}" ya fue facturada en la Venta #${existingSale.consecutive}. No se puede agregar al carrito.`
           };
         }
 
@@ -3630,7 +3650,11 @@ export default function POSPage() {
                 (typeof g.notes === 'string' && g.notes.toLowerCase().includes('restaurada por nota cr'));
 
               const isSold = !isRestored && (
-                (g.defect_checklist && typeof g.defect_checklist === 'object' && g.defect_checklist.is_sold === true) ||
+                (g.defect_checklist && typeof g.defect_checklist === 'object' && (
+                  g.defect_checklist.is_sold === true ||
+                  Boolean(g.defect_checklist.sale_id) ||
+                  Boolean(g.defect_checklist.sold_at)
+                )) ||
                 (typeof g.notes === 'string' && (g.notes.toLowerCase().includes('venta pos') || g.notes.toLowerCase().includes('vendid') || g.notes.toLowerCase().includes('factur'))) ||
                 (!g.warehouse_id && !g.store_id)
               );
@@ -4019,7 +4043,11 @@ export default function POSPage() {
             const isAlreadySold = !isRestored && (
               data.status === 'Vendido' || 
               data.status === 'vendido' ||
-              (data.defect_checklist && typeof data.defect_checklist === 'object' && (data.defect_checklist as any).is_sold === true) ||
+              (data.defect_checklist && typeof data.defect_checklist === 'object' && (
+                (data.defect_checklist as any).is_sold === true ||
+                Boolean((data.defect_checklist as any).sale_id) ||
+                Boolean((data.defect_checklist as any).sold_at)
+              )) ||
               (typeof data.notes === 'string' && data.notes.toLowerCase().includes('vendid')) ||
               (!data.warehouse_id && !data.store_id && typeof data.notes === 'string' && data.notes.toLowerCase().includes('pos'))
             );
