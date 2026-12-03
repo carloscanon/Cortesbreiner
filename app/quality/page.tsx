@@ -3745,47 +3745,49 @@ export default function QualityPage() {
                                 style={{ padding: '0.65rem 1.75rem', fontSize: '0.82rem', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '800' }}>
                                 🖨️ Abrir Panel de Impresión ({individualGarments.length} Etiquetas)
                               </button>
-                              <button type="button"
-                                onClick={async () => {
-                                  if (!orderDetail) return;
-                                  if (!confirm(`⚠️ ¿Deseas regenerar y limpiar las etiquetas para dejarlas en exactamente ${rowTotalApproved} unidades aprobadas?`)) return;
-                                  setLoadingGarments(true);
-                                  try {
-                                    const isSewingOrder = !!orderDetail.sewing_order_sizes;
-                                    // 1. Limpiar etiquetas anteriores de esta orden
-                                    if (isSewingOrder) {
-                                      await supabase.from('individual_garments').delete().eq('sewing_order_id', orderDetail.id);
-                                    } else {
-                                      await supabase.from('individual_garments').delete().eq('order_id', orderDetail.id);
+                              {(isSuperAdmin || roleNameStr.includes('admin')) && (
+                                <button type="button"
+                                  onClick={async () => {
+                                    if (!orderDetail) return;
+                                    if (!confirm(`⚠️ ¿Deseas regenerar y limpiar las etiquetas para dejarlas en exactamente ${rowTotalApproved} unidades aprobadas?`)) return;
+                                    setLoadingGarments(true);
+                                    try {
+                                      const isSewingOrder = !!orderDetail.sewing_order_sizes;
+                                      // 1. Limpiar etiquetas anteriores de esta orden
+                                      if (isSewingOrder) {
+                                        await supabase.from('individual_garments').delete().eq('sewing_order_id', orderDetail.id);
+                                      } else {
+                                        await supabase.from('individual_garments').delete().eq('order_id', orderDetail.id);
+                                      }
+                                      // 2. Reconciliar e insertar de cero exactamente las aprobadas
+                                      const detailRows = getDetailRows(orderDetail);
+                                      const res = await fetch('/api/quality/reconcile-garments', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          orderDetailId: orderDetail.id,
+                                          isSewingOrder,
+                                          parentOrderId: orderDetail.parent_order_id || null,
+                                          savedInspectionId: editingId || null,
+                                          rowApproved,
+                                          rowRejected,
+                                          detailRows
+                                        })
+                                      });
+                                      const data = await res.json();
+                                      if (!res.ok || data.error) throw new Error(data.error || 'Error al regenerar etiquetas.');
+                                      alert(`✅ Etiquetas regeneradas correctamente: ${rowTotalApproved} etiquetas.`);
+                                      await fetchIndividualGarments(orderDetail.id, isSewingOrder, detailRows);
+                                    } catch (err: any) {
+                                      alert('❌ Error al regenerar: ' + err.message);
+                                    } finally {
+                                      setLoadingGarments(false);
                                     }
-                                    // 2. Reconciliar e insertar de cero exactamente las aprobadas
-                                    const detailRows = getDetailRows(orderDetail);
-                                    const res = await fetch('/api/quality/reconcile-garments', {
-                                      method: 'POST',
-                                      headers: { 'Content-Type': 'application/json' },
-                                      body: JSON.stringify({
-                                        orderDetailId: orderDetail.id,
-                                        isSewingOrder,
-                                        parentOrderId: orderDetail.parent_order_id || null,
-                                        savedInspectionId: editingId || null,
-                                        rowApproved,
-                                        rowRejected,
-                                        detailRows
-                                      })
-                                    });
-                                    const data = await res.json();
-                                    if (!res.ok || data.error) throw new Error(data.error || 'Error al regenerar etiquetas.');
-                                    alert(`✅ Etiquetas regeneradas correctamente: ${rowTotalApproved} etiquetas.`);
-                                    await fetchIndividualGarments(orderDetail.id, isSewingOrder, detailRows);
-                                  } catch (err: any) {
-                                    alert('❌ Error al regenerar: ' + err.message);
-                                  } finally {
-                                    setLoadingGarments(false);
-                                  }
-                                }}
-                                style={{ padding: '0.65rem 1.25rem', fontSize: '0.82rem', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '800' }}>
-                                🔄 Regenerar y Limpiar a {rowTotalApproved} Etiquetas
-                              </button>
+                                  }}
+                                  style={{ padding: '0.65rem 1.25rem', fontSize: '0.82rem', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '800' }}>
+                                  🔄 Regenerar y Limpiar a {rowTotalApproved} Etiquetas
+                                </button>
+                              )}
                             </div>
                           </div>
                         )}
