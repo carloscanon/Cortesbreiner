@@ -523,15 +523,18 @@ export default function MastersPage({ isEmbed = false }: { isEmbed?: boolean }) 
               estado: 'activo'
             }]).select('id').single();
 
-            // Vincular automáticamente la nueva categoría/producto a todas las listas de precios activas
+            // Vincular automáticamente la nueva categoría/producto a todas las listas de precios POS activas
             if (createdProd?.id) {
-              const { data: allLists } = await supabase.from('price_lists').select('id');
+              const { data: allLists } = await supabase.from('pos_price_lists').select('id');
               if (allLists && allLists.length > 0) {
-                await supabase.from('price_list_items').insert(
+                await supabase.from('pos_price_list_items').insert(
                   allLists.map((pl: any) => ({
                     price_list_id: pl.id,
                     product_id: createdProd.id,
-                    precio: 0
+                    categoria: newCat.categoria,
+                    precio: 0,
+                    tipo_descuento: 'porcentaje',
+                    valor_descuento: null
                   }))
                 );
               }

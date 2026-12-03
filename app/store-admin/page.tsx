@@ -38,13 +38,19 @@ export function getPremiumReferenceCategory(p: any): string {
   return p.codigo_referencia ? `Ref: ${p.codigo_referencia}` : 'General';
 }
 
-export function getAllPremiumCategories(productList: any[]): string[] {
+export function getAllPremiumCategories(productList: any[], masterCats: any[] = []): string[] {
   const set = new Set<string>();
-  productList.forEach(p => {
+  (masterCats || []).forEach(c => {
+    const name = (c?.categoria || '').trim();
+    if (name) set.add(name);
+  });
+  (productList || []).forEach(p => {
     const cat = getPremiumReferenceCategory(p);
-    if (cat && cat !== 'General' && cat.toLowerCase().includes('premium')) {
+    if (cat && cat !== 'General') {
       set.add(cat);
     }
+    const masterCat = (p.categories?.categoria || p.categoria || '').trim();
+    if (masterCat) set.add(masterCat);
   });
   return Array.from(set).sort();
 }
@@ -312,6 +318,7 @@ export default function StoreAdminPage() {
   const [shifts, setShifts] = useState<any[]>([]);
   const [priceLists, setPriceLists] = useState<any[]>([]);
   const [priceListItems, setPriceListItems] = useState<any[]>([]);
+  const [masterCategories, setMasterCategories] = useState<any[]>([]);
   const [priceListSearch, setPriceListSearch] = useState('');
 
   // Dashboard Date & Store Filters (Gestión al Día)
@@ -620,8 +627,10 @@ export default function StoreAdminPage() {
     top_discount_type: 'precio_fijo',
     top_discount_val: '',
     croptop_discount_type: 'precio_fijo',
-    croptop_discount_val: ''
+    croptop_discount_val: '',
+    extra_category_rules: {} as Record<string, { type: string; val: string }>
   });
+  const [modalExtraCatSearch, setModalExtraCatSearch] = useState('');
   const [storeInvForm, setStoreInvForm] = useState({ store_id: '', product_id: '', size_id: '', color_id: '', cantidad: 1, type: 'ingreso' });
 
   const [savingStore, setSavingStore] = useState(false);
@@ -1001,14 +1010,53 @@ export default function StoreAdminPage() {
         console.warn("Table store_staff_shifts does not exist or has RLS error.");
       }
 
-      // Safe fetch for price lists
+      // Safe fetch for price lists + sync categories from master table
       let plData: any[] = [];
       let pliData: any[] = [];
+      let masterCatsData: any[] = [];
       try {
-        const { data: lists } = await supabase.from('pos_price_lists').select('*').order('nombre');
+        const [{ data: lists }, { data: items }, { data: catsRes }] = await Promise.all([
+          supabase.from('pos_price_lists').select('*').order('nombre'),
+          supabase.from('pos_price_list_items').select('*'),
+          supabase.from('categories').select('*').order('categoria')
+        ]);
         plData = lists || [];
-        const { data: items } = await supabase.from('pos_price_list_items').select('*');
         pliData = items || [];
+        masterCatsData = (catsRes || []).filter((c: any) => (c.categoria || '').trim() !== '');
+
+        // Validar categorías nuevas del maestro y vincularlas a todas las listas de precios si faltan
+        if (plData.length > 0 && masterCatsData.length > 0) {
+          const existingKeys = new Set(
+            pliData
+              .filter(it => it.price_list_id && it.categoria)
+              .map(it => `${it.price_list_id}__${String(it.categoria).trim().toUpperCase()}`)
+          );
+          const missingLinks: any[] = [];
+          for (const pl of plData) {
+            for (const mc of masterCatsData) {
+              const catName = String(mc.categoria).trim();
+              const k = `${pl.id}__${catName.toUpperCase()}`;
+              if (!existingKeys.has(k)) {
+                existingKeys.add(k);
+                const matchingProd = (prod || []).find((p: any) => p.category_id === mc.id || (p.categoria || '').trim().toUpperCase() === catName.toUpperCase());
+                missingLinks.push({
+                  price_list_id: pl.id,
+                  product_id: matchingProd?.id || null,
+                  categoria: catName,
+                  precio: 0,
+                  tipo_descuento: 'porcentaje',
+                  valor_descuento: null
+                });
+              }
+            }
+          }
+          if (missingLinks.length > 0) {
+            const { data: insertedLinks } = await supabase.from('pos_price_list_items').insert(missingLinks).select('*');
+            if (insertedLinks && insertedLinks.length > 0) {
+              pliData = [...pliData, ...insertedLinks];
+            }
+          }
+        }
       } catch (err) {
         console.warn("Tables pos_price_lists or pos_price_list_items do not exist yet.");
       }
@@ -1047,6 +1095,7 @@ export default function StoreAdminPage() {
       setShifts(shData);
       setPriceLists(plData);
       setPriceListItems(pliData);
+      setMasterCategories(masterCatsData);
 
       // Fetch visual themes
       let themesData: any[] = [];
@@ -1591,6 +1640,36 @@ export default function StoreAdminPage() {
         } else if (existingCropTop) {
           await supabase.from('pos_price_list_items').delete().eq('id', existingCropTop.id);
         }
+
+        // Upsert/clean reglas para categorías adicionales del maestro en pos_price_list_items
+        const extraRules = priceListForm.extra_category_rules || {};
+        for (const [catName, rule] of Object.entries(extraRules)) {
+          const catUpper = catName.trim().toUpperCase();
+          if (!catUpper || catUpper === 'BODY' || catUpper === 'TOP' || catUpper === 'CROP TOP' || catUpper === 'CROP-TOP') continue;
+          const numVal = Number(rule?.val);
+          const existingCatItem = priceListItems.find(
+            item => item.price_list_id === targetListId && (item.categoria || '').trim().toUpperCase() === catUpper
+          );
+          if (!isNaN(numVal) && numVal > 0) {
+            if (existingCatItem) {
+              await supabase.from('pos_price_list_items').update({
+                tipo_descuento: rule.type || 'precio_fijo',
+                valor_descuento: numVal
+              }).eq('id', existingCatItem.id);
+            } else {
+              await supabase.from('pos_price_list_items').insert([{
+                price_list_id: targetListId,
+                categoria: catName.trim(),
+                tipo_descuento: rule.type || 'precio_fijo',
+                valor_descuento: numVal
+              }]);
+            }
+          } else if (existingCatItem && existingCatItem.valor_descuento !== null) {
+            await supabase.from('pos_price_list_items').update({
+              valor_descuento: null
+            }).eq('id', existingCatItem.id);
+          }
+        }
       }
 
       setShowPriceListModal(false);
@@ -1610,7 +1689,8 @@ export default function StoreAdminPage() {
         top_discount_type: 'precio_fijo',
         top_discount_val: '',
         croptop_discount_type: 'precio_fijo',
-        croptop_discount_val: ''
+        croptop_discount_val: '',
+        extra_category_rules: {}
       });
       await fetchData();
       alert('✓ Lista de precios y reglas para Body y Top guardadas exitosamente.');
@@ -2629,7 +2709,7 @@ export default function StoreAdminPage() {
               else if (activeTab === 'registers') setRegisterForm({ id: '', store_id: '', codigo_caja: '', estado: 'cerrada' });
               else if (activeTab === 'promotions') setPromoForm({ id: '', nombre: '', tipo: 'Porcentaje', valor: 0, fecha_inicio: '', fecha_fin: '', activo: true });
               else if (activeTab === 'shifts') setShiftForm({ id: '', store_id: '', user_id: '', assigned_register_id: '', fecha: new Date().toISOString().split('T')[0], hora_entrada: '08:00', hora_salida: '17:00', estado: 'programado', observaciones: '' });
-              else if (activeTab === 'price_lists') setPriceListForm({ id: '', nombre: '', descripcion: '', activo: true, tipo_descuento_global: 'porcentaje', valor_descuento_global: '', cantidad_minima: '1', aplica_todas_categorias: true, categorias_permitidas: [], excepciones_productos: [], body_discount_type: 'precio_fijo', body_discount_val: '', top_discount_type: 'precio_fijo', top_discount_val: '', croptop_discount_type: 'precio_fijo', croptop_discount_val: '' });
+              else if (activeTab === 'price_lists') setPriceListForm({ id: '', nombre: '', descripcion: '', activo: true, tipo_descuento_global: 'porcentaje', valor_descuento_global: '', cantidad_minima: '1', aplica_todas_categorias: true, categorias_permitidas: [], excepciones_productos: [], body_discount_type: 'precio_fijo', body_discount_val: '', top_discount_type: 'precio_fijo', top_discount_val: '', croptop_discount_type: 'precio_fijo', croptop_discount_val: '', extra_category_rules: {} });
               else if (activeTab === 'inventory_monitoring') setStoreInvForm({ store_id: '', product_id: '', size_id: '', color_id: '', cantidad: 1, type: 'ingreso' });
               
               if (activeTab === 'stores') setShowStoreModal(true);
@@ -3469,7 +3549,8 @@ export default function StoreAdminPage() {
                             top_discount_type: 'precio_fijo',
                             top_discount_val: '',
                             croptop_discount_type: 'precio_fijo',
-                            croptop_discount_val: ''
+                            croptop_discount_val: '',
+                            extra_category_rules: {}
                           });
                           setShowPriceListModal(true);
                         }}
@@ -3765,6 +3846,21 @@ export default function StoreAdminPage() {
                                           const ctType = existCropTop?.tipo_descuento || parsedRules.croptop_discount_type || 'precio_fijo';
                                           const ctVal = existCropTop ? String(existCropTop.valor_descuento) : (parsedRules.croptop_discount_val !== '' && parsedRules.croptop_discount_val !== undefined ? String(parsedRules.croptop_discount_val) : '');
 
+                                          const extraRulesMap: Record<string, { type: string; val: string }> = {};
+                                          priceListItems
+                                            .filter(item => item.price_list_id === pl.id && item.categoria)
+                                            .forEach(item => {
+                                              const cName = String(item.categoria).trim();
+                                              const cUp = cName.toUpperCase();
+                                              if (cUp === 'BODY' || cUp === 'TOP' || cUp === 'CROP TOP' || cUp === 'CROP-TOP' || cUp.includes('CROP')) return;
+                                              if (item.valor_descuento !== null && item.valor_descuento !== undefined && Number(item.valor_descuento) > 0) {
+                                                extraRulesMap[cName] = {
+                                                  type: item.tipo_descuento || 'precio_fijo',
+                                                  val: String(item.valor_descuento)
+                                                };
+                                              }
+                                            });
+
                                           setPriceListForm({
                                             id: pl.id,
                                             nombre: pl.nombre,
@@ -3781,7 +3877,8 @@ export default function StoreAdminPage() {
                                             top_discount_type: tType,
                                             top_discount_val: tVal,
                                             croptop_discount_type: ctType,
-                                            croptop_discount_val: ctVal
+                                            croptop_discount_val: ctVal,
+                                            extra_category_rules: extraRulesMap
                                           });
                                           setShowPriceListModal(true);
                                         }}
@@ -3886,7 +3983,7 @@ export default function StoreAdminPage() {
                             boxShadow: pricingViewMode === 'categories' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none'
                           }}
                         >
-                          🏷️ Categorías (Referencias Premium) ({getAllPremiumCategories(products).length})
+                          🏷️ Categorías (Referencias Premium) ({getAllPremiumCategories(products, masterCategories).length})
                         </button>
                       </div>
                     </div>
@@ -3926,7 +4023,7 @@ export default function StoreAdminPage() {
                         }}
                       >
                         <option value="all">Todas las Categorías Premium</option>
-                        {getAllPremiumCategories(products).map(cat => (
+                        {getAllPremiumCategories(products, masterCategories).map(cat => (
                           <option key={cat} value={cat}>{cat}</option>
                         ))}
                       </select>
@@ -3938,7 +4035,7 @@ export default function StoreAdminPage() {
                             const prodKeys = products.map(p => p.id);
                             handleBulkSaveCategoryDiscounts(selectedPriceListPricing.id, prodKeys);
                           } else {
-                            const catKeys = getAllPremiumCategories(products);
+                            const catKeys = getAllPremiumCategories(products, masterCategories);
                             handleBulkSaveCategoryDiscounts(selectedPriceListPricing.id, catKeys);
                           }
                         }}
@@ -4164,7 +4261,7 @@ export default function StoreAdminPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {getAllPremiumCategories(products).filter(catName => {
+                          {getAllPremiumCategories(products, masterCategories).filter(catName => {
                             const sq = pricingSearch.trim().toLowerCase();
                             return !sq || catName.toLowerCase().includes(sq);
                           }).map((catName) => {
@@ -5761,6 +5858,79 @@ export default function StoreAdminPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Categorías del Maestro (todas las categorías adicionales) */}
+                {(() => {
+                  const q = modalExtraCatSearch.trim().toLowerCase();
+                  const extraCats = (masterCategories || [])
+                    .map(c => (c.categoria || '').trim())
+                    .filter(name => {
+                      if (!name) return false;
+                      const up = name.toUpperCase();
+                      if (up.startsWith('NO USAR')) return false;
+                      if (up === 'BODY' || up === 'TOP' || up === 'CROP TOP' || up === 'CROP-TOP') return false;
+                      if (q) return name.toLowerCase().includes(q);
+                      // Si no hay búsqueda, mostrar primero las categorías distintas a Body/Top/Crop o que ya tengan regla configurada
+                      const hasRule = Boolean(priceListForm.extra_category_rules?.[name]?.val);
+                      return hasRule || (!up.startsWith('BODY ') && !up.startsWith('TOP ') && !up.startsWith('CROP '));
+                    });
+
+                  return (
+                    <div style={{ borderTop: '1px dashed #f472b6', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.76rem', fontWeight: '850', color: '#9d174d' }}>
+                          ✨ Otras Categorías del Maestro ({extraCats.length})
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Buscar categoría (ej: Paquete, Chaqueta, Body...)"
+                          value={modalExtraCatSearch}
+                          onChange={e => setModalExtraCatSearch(e.target.value)}
+                          style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #f472b6', fontSize: '0.74rem', minWidth: '220px', backgroundColor: 'white' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.65rem', maxHeight: '240px', overflowY: 'auto', paddingRight: '0.2rem' }}>
+                        {extraCats.map(catName => {
+                          const rule = priceListForm.extra_category_rules?.[catName] || { type: 'precio_fijo', val: '' };
+                          return (
+                            <div key={catName} style={{ backgroundColor: 'white', padding: '0.75rem', borderRadius: '10px', border: '1.5px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                              <span style={{ fontSize: '0.76rem', fontWeight: '900', color: '#0f172a' }}>{catName}</span>
+                              <select
+                                value={rule.type}
+                                onChange={e => setPriceListForm({
+                                  ...priceListForm,
+                                  extra_category_rules: {
+                                    ...(priceListForm.extra_category_rules || {}),
+                                    [catName]: { type: e.target.value, val: rule.val }
+                                  }
+                                })}
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.72rem', fontWeight: '700', backgroundColor: '#fff' }}
+                              >
+                                <option value="precio_fijo">Precio Fijo Especial ($)</option>
+                                <option value="porcentaje">Porcentaje Descuento (%)</option>
+                                <option value="valor">Monto Fijo a Descontar ($)</option>
+                              </select>
+                              <input
+                                type="number"
+                                placeholder="Valor (ej: 25000)"
+                                value={rule.val}
+                                onChange={e => setPriceListForm({
+                                  ...priceListForm,
+                                  extra_category_rules: {
+                                    ...(priceListForm.extra_category_rules || {}),
+                                    [catName]: { type: rule.type, val: e.target.value }
+                                  }
+                                })}
+                                style={{ width: '100%', padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1.5px solid #cbd5e1', fontSize: '0.8rem', fontWeight: '850', color: '#0f172a' }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* REGLA 3: DESCUENTO GLOBAL BASE */}
@@ -5846,7 +6016,7 @@ export default function StoreAdminPage() {
                             cursor: 'pointer'
                           }}
                         >
-                          🏷️ Categorías ({getAllPremiumCategories(products).length})
+                          🏷️ Categorías ({getAllPremiumCategories(products, masterCategories).length})
                         </button>
                         <button
                           type="button"
@@ -5871,7 +6041,7 @@ export default function StoreAdminPage() {
                           type="button"
                           onClick={() => {
                             if (modalScopeTab === 'categories') {
-                              const allCats = getAllPremiumCategories(products);
+                              const allCats = getAllPremiumCategories(products, masterCategories);
                               setPriceListForm({ ...priceListForm, categorias_permitidas: Array.from(new Set([...(priceListForm.categorias_permitidas || []), ...allCats])) });
                             } else {
                               const allProdIds = products.map(p => p.id);
@@ -5906,7 +6076,7 @@ export default function StoreAdminPage() {
                     {/* Scope Items List */}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', maxHeight: '160px', overflowY: 'auto', paddingRight: '0.2rem' }}>
                       {modalScopeTab === 'categories' ? (
-                        getAllPremiumCategories(products).map((catName) => {
+                        getAllPremiumCategories(products, masterCategories).map((catName) => {
                           const cat = catName;
                           const isChecked = (priceListForm.categorias_permitidas || []).includes(cat);
                           return (
