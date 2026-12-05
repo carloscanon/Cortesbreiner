@@ -10,9 +10,11 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",
+    "@types/leaflet": "^1.9.23",
     "@zxing/library": "^0.23.0",
     "bwip-js": "^4.11.2",
     "html5-qrcode": "^2.3.8",
+    "leaflet": "^1.9.4",
     "lucide-react": "^1.14.0",
     "next": "16.2.6",
     "pg": "^8.22.0",

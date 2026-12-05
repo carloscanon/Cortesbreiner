@@ -14,8 +14,8 @@ export default function AppLayoutWrapper({
 }) {
   const pathname = usePathname();
 
-  // Completely isolate /scanner and /pos/remote-scanner from the desktop ERP layout, sidebars, and headers
-  if (pathname?.startsWith('/scanner') || pathname?.startsWith('/pos/remote-scanner')) {
+  // Completely isolate /scanner, /pos/remote-scanner, and /shop (which has its own Command Center shell)
+  if (pathname?.startsWith('/scanner') || pathname?.startsWith('/pos/remote-scanner') || pathname?.startsWith('/shop')) {
     return <>{children}</>;
   }
 

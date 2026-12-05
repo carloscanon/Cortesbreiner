@@ -2,8 +2,15 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getShopifyConfig, shopifyGraphQL } from '@/lib/shopify-client';
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
+    let mode: 'new' | 'full' | '90d' = 'new';
+    try {
+      const body = await req.json();
+      if (body?.mode === 'full') mode = 'full';
+      else if (body?.mode === '90d') mode = '90d';
+    } catch {}
+
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!supabaseUrl || !supabaseServiceRoleKey) {
@@ -20,6 +27,19 @@ export async function POST() {
       .select('id')
       .eq('shop_domain', shopDomain)
       .maybeSingle();
+
+    let shopifyQueryFilter: string | undefined = undefined;
+    if (mode === 'new') {
+      const { data: latestOrder } = await supabaseAdmin
+        .from('shop_orders')
+        .select('placed_at')
+        .order('placed_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (latestOrder?.placed_at) {
+        shopifyQueryFilter = `created_at:>'${latestOrder.placed_at}'`;
+      }
+    }
 
     const { data: gqlData } = await shopifyGraphQL<{
       orders: {
@@ -60,8 +80,8 @@ export async function POST() {
         }>;
       };
     }>(`
-      query SyncOrders {
-        orders(first: 50, sortKey: UPDATED_AT, reverse: true) {
+      query SyncOrders($query: String) {
+        orders(first: 50, sortKey: UPDATED_AT, reverse: true, query: $query) {
           edges {
             node {
               id
@@ -99,7 +119,9 @@ export async function POST() {
           }
         }
       }
-    `);
+    `,
+    shopifyQueryFilter ? { query: shopifyQueryFilter } : undefined
+    );
 
     let syncedCount = 0;
     const nowIso = new Date().toISOString();

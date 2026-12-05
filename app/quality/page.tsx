@@ -2186,7 +2186,7 @@ export default function QualityPage() {
                                   <td style={{ padding: '0.65rem 1rem', fontWeight: 950, textAlign: 'right', color: item.closed_at ? '#059669' : '#d97706' }}>
                                     ⏱️ {totalHrs.toFixed(1)} hrs
                                   </td>
-                                  <td style={{ padding: '0.65rem 1rem', textAlign: 'center' }}>
+                                  <td style={{ padding: '0.65rem 1rem', textAlign: 'center', display: 'flex', gap: '0.35rem', justifyContent: 'center', alignItems: 'center' }}>
                                     <button
                                       onClick={() => openReview(item)}
                                       className="btn"
@@ -2194,6 +2194,20 @@ export default function QualityPage() {
                                     >
                                       👁️ Ver Orden
                                     </button>
+                                    {item.status !== 'Aprobado' && (
+                                      <button
+                                        onClick={() => {
+                                          if (confirm('¿Finalizar esta orden gestionada y pasarla a Históricos (Aprobado)?')) {
+                                            updateStatus(item.id, 'Aprobado');
+                                          }
+                                        }}
+                                        className="btn"
+                                        title="Dar finalización a la orden y pasarla a Históricos"
+                                        style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem', backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 800, border: '1px solid #a7f3d0' }}
+                                      >
+                                        ✅ Finalizar
+                                      </button>
+                                    )}
                                   </td>
                                 </tr>
                               );

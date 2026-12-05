@@ -820,7 +820,7 @@ export default function POSTransferManager({
       const statusFinal = (totalScannedInReceive >= totalExpectedInReceive || totalScannedInReceive === 0) ? 'Recibida' : 'Parcialmente Recibida';
       const obsFinal = `${selectedReceiveTransfer.observaciones || ''} | Recepción POS por ${profile?.full_name || user?.email || 'Usuario'}: ${totalScannedInReceive > 0 ? `${totalScannedInReceive} de ${totalExpectedInReceive} recibidas` : 'Recepción completa automática'}. ${receivingNotes ? `Novedades: ${receivingNotes}` : ''}`;
 
-      await supabase
+      const { error: txUpdateErr } = await supabase
         .from('finished_goods_transfers')
         .update({
           estado: statusFinal,
@@ -828,6 +828,10 @@ export default function POSTransferManager({
           updated_at: new Date().toISOString()
         })
         .eq('id', selectedReceiveTransfer.id);
+
+      if (txUpdateErr) {
+        throw new Error(`No se pudo actualizar el estado del traslado: ${txUpdateErr.message}`);
+      }
 
       // 2. Ingresar existencias recibidas al stock del destino (finished_goods_stock y store_inventory)
       for (const it of (selectedReceiveTransfer.finished_goods_transfer_items || [])) {

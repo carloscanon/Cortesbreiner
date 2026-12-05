@@ -13,8 +13,9 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import POSReportsManager from '@/components/pos/POSReportsManager';
 import AlegraStoreBillingModule from '@/components/store-admin/AlegraStoreBillingModule';
+import PosCustomersModule from '@/components/store-admin/PosCustomersModule';
 
-type TabType = 'dashboard' | 'stores' | 'registers' | 'sessions' | 'promotions' | 'inventory_monitoring' | 'shifts' | 'price_lists' | 'sales_billing' | 'ux_manager' | 'chat_erp';
+type TabType = 'dashboard' | 'stores' | 'registers' | 'sessions' | 'promotions' | 'inventory_monitoring' | 'shifts' | 'price_lists' | 'sales_billing' | 'customers' | 'ux_manager' | 'chat_erp';
 
 export function getPremiumReferenceCategory(p: any): string {
   if (!p) return 'General';
@@ -963,7 +964,7 @@ export default function StoreAdminPage() {
         prod,
         { data: col },
         { data: sz },
-        { data: sales }
+        sales
       ] = await Promise.all([
         supabase.from('stores').select('*, warehouses:bodega_asociada_id(id, nombre_bodega)').order('codigo'),
         supabase.from('pos_registers').select('*, stores(nombre)').order('codigo_caja'),
@@ -979,11 +980,12 @@ export default function StoreAdminPage() {
         fetchAllPages(supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url, categories(id, categoria)').order('nombre_producto')),
         supabase.from('colors').select('*'),
         supabase.from('sizes').select('*').order('orden_visual'),
-        supabase
-          .from('pos_sales')
-          .select('*, stores(id, codigo, nombre), pos_payments(*), pos_sale_items(*, products(id, nombre_producto, codigo_referencia), colors(id, nombre_color), sizes(id, codigo_talla))')
-          .order('created_at', { ascending: false })
-          .limit(500)
+        fetchAllPages(
+          supabase
+            .from('pos_sales')
+            .select('*, stores(id, codigo, nombre), pos_payments(*), pos_sale_items(*, products(id, nombre_producto, codigo_referencia), colors(id, nombre_color), sizes(id, codigo_talla))')
+            .order('created_at', { ascending: false })
+        )
       ]);
       
       let profs: any[] = [];
@@ -2735,7 +2737,8 @@ export default function StoreAdminPage() {
           { id: 'registers', label: 'Cajas', icon: <CreditCard size={14} /> },
           { id: 'sessions', label: 'Sesiones y Arqueos', icon: <Activity size={14} /> },
           { id: 'promotions', label: 'Promociones', icon: <ShoppingBag size={14} />, adminOnly: true },
-          { id: 'sales_billing', label: 'Facturación', icon: <DollarSign size={14} />, adminOnly: true }
+          { id: 'sales_billing', label: 'Facturación', icon: <DollarSign size={14} />, adminOnly: true },
+          { id: 'customers', label: 'Clientes POS', icon: <Users size={14} /> }
         ] as Array<{id: string; label: string; icon: React.ReactNode; adminOnly?: boolean; superAdminOnly?: boolean}>).filter(t => 
           (!t.adminOnly || isPlatformAdmin) && (!t.superAdminOnly || isSuperUser)
         ).map(t => {
@@ -4794,6 +4797,10 @@ export default function StoreAdminPage() {
           })()}
 
           {/* SALES BILLING AND MASSIVE ERP INVOICING TAB */}
+          {activeTab === 'customers' && (
+            <PosCustomersModule supabase={supabase} />
+          )}
+
           {activeTab === 'sales_billing' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
               {/* Selector de Modo: Reporte Detallado de Ventas POS vs Facturación Electrónica Masiva SIIGO */}

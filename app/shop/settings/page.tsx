@@ -1,7 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Settings, Save } from 'lucide-react';
+import { Settings, Save, Palette, RotateCcw } from 'lucide-react';
+
+const DEFAULT_THEME = {
+  primaryColor: '#80082E',
+  accentColor: '#e11d48',
+  sidebarColor: '#4a0820',
+  backgroundColor: '#f4f6f9',
+  fontFamily: 'Inter, system-ui, sans-serif',
+  fontSize: '14px',
+  storeLogoUrl: '',
+  borderRadius: '16px',
+  density: 'comfortable' as 'compact' | 'comfortable'
+};
 
 export default function ShopSettingsPage() {
   const [warehouses, setWarehouses] = useState<any[]>([]);
@@ -17,6 +29,36 @@ export default function ShopSettingsPage() {
   });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  const [theme, setTheme] = useState(DEFAULT_THEME);
+  const [themeMsg, setThemeMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('brainer_shop_theme_v1');
+      if (saved) setTheme({ ...DEFAULT_THEME, ...JSON.parse(saved) });
+    } catch {}
+  }, []);
+
+  const handleSaveTheme = (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      localStorage.setItem('brainer_shop_theme_v1', JSON.stringify(theme));
+      window.dispatchEvent(new Event('brainer-shop-theme-updated'));
+      setThemeMsg('Tema y estilo aplicados en vivo correctamente.');
+    } catch {
+      setThemeMsg('No se pudo guardar el tema localmente.');
+    }
+  };
+
+  const handleResetTheme = () => {
+    setTheme(DEFAULT_THEME);
+    try {
+      localStorage.removeItem('brainer_shop_theme_v1');
+      window.dispatchEvent(new Event('brainer-shop-theme-updated'));
+    } catch {}
+    setThemeMsg('Tema restablecido a los valores originales.');
+  };
 
   useEffect(() => {
     fetch('/api/shop/settings')
@@ -58,6 +100,7 @@ export default function ShopSettingsPage() {
   };
 
   return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
     <form onSubmit={handleSave} style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
@@ -113,5 +156,104 @@ export default function ShopSettingsPage() {
         </label>
       </div>
     </form>
+
+    {/* Módulo de Tema, Colores, Fuentes e Imagen de Tienda */}
+    <form onSubmit={handleSaveTheme} style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <Palette size={20} color="#80082E" />
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '900', color: '#0f172a' }}>Tema, Colores, Fuentes e Imagen de Tienda</h2>
+            <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>Personaliza la apariencia visual, paleta de colores, tipografía y logo de Brainer Shop.</p>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button type="button" onClick={handleResetTheme} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#334155', fontSize: '0.76rem', fontWeight: '700', cursor: 'pointer' }}>
+            <RotateCcw size={13} /> Restablecer
+          </button>
+          <button type="submit" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1.1rem', borderRadius: '8px', border: 'none', backgroundColor: theme.primaryColor, color: 'white', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer' }}>
+            <Save size={14} /> Guardar Tema
+          </button>
+        </div>
+      </div>
+
+      {themeMsg && <div style={{ padding: '0.65rem', borderRadius: '8px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: '0.78rem', fontWeight: '700' }}>{themeMsg}</div>}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.9rem', fontSize: '0.8rem' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>Color Primario</strong></span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <input type="color" value={theme.primaryColor} onChange={e => setTheme({ ...theme, primaryColor: e.target.value })} style={{ width: '40px', height: '34px', border: 'none', cursor: 'pointer', backgroundColor: 'transparent' }} />
+            <input type="text" value={theme.primaryColor} onChange={e => setTheme({ ...theme, primaryColor: e.target.value })} style={{ flex: 1, padding: '0.45rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }} />
+          </div>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>Color de Acento</strong></span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <input type="color" value={theme.accentColor} onChange={e => setTheme({ ...theme, accentColor: e.target.value })} style={{ width: '40px', height: '34px', border: 'none', cursor: 'pointer', backgroundColor: 'transparent' }} />
+            <input type="text" value={theme.accentColor} onChange={e => setTheme({ ...theme, accentColor: e.target.value })} style={{ flex: 1, padding: '0.45rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }} />
+          </div>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>Color Menú Lateral</strong></span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <input type="color" value={theme.sidebarColor} onChange={e => setTheme({ ...theme, sidebarColor: e.target.value })} style={{ width: '40px', height: '34px', border: 'none', cursor: 'pointer', backgroundColor: 'transparent' }} />
+            <input type="text" value={theme.sidebarColor} onChange={e => setTheme({ ...theme, sidebarColor: e.target.value })} style={{ flex: 1, padding: '0.45rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }} />
+          </div>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>Color de Fondo</strong></span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <input type="color" value={theme.backgroundColor} onChange={e => setTheme({ ...theme, backgroundColor: e.target.value })} style={{ width: '40px', height: '34px', border: 'none', cursor: 'pointer', backgroundColor: 'transparent' }} />
+            <input type="text" value={theme.backgroundColor} onChange={e => setTheme({ ...theme, backgroundColor: e.target.value })} style={{ flex: 1, padding: '0.45rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }} />
+          </div>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>Tamaño de Fuente Base</strong></span>
+          <select value={theme.fontSize} onChange={e => setTheme({ ...theme, fontSize: e.target.value })} style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+            <option value="13px">Compacto (13px)</option>
+            <option value="14px">Estándar (14px)</option>
+            <option value="15px">Cómodo (15px)</option>
+            <option value="16px">Grande (16px)</option>
+          </select>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>Tipografía (Fuente)</strong></span>
+          <select value={theme.fontFamily} onChange={e => setTheme({ ...theme, fontFamily: e.target.value })} style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+            <option value="Inter, system-ui, sans-serif">Inter (Moderna)</option>
+            <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
+            <option value="Poppins, sans-serif">Poppins</option>
+            <option value="Roboto, sans-serif">Roboto</option>
+            <option value="system-ui, sans-serif">Sistema por defecto</option>
+          </select>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>Bordes de Tarjetas</strong></span>
+          <select value={theme.borderRadius} onChange={e => setTheme({ ...theme, borderRadius: e.target.value })} style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+            <option value="10px">Sutil (10px)</option>
+            <option value="16px">Redondeado (16px)</option>
+            <option value="22px">Suave (22px)</option>
+          </select>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <span><strong>URL Imagen / Logo Tienda</strong></span>
+          <input
+            type="url"
+            placeholder="https://..."
+            value={theme.storeLogoUrl}
+            onChange={e => setTheme({ ...theme, storeLogoUrl: e.target.value })}
+            style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+          />
+        </label>
+      </div>
+    </form>
+    </div>
   );
 }
