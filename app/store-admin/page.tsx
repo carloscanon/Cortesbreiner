@@ -1569,15 +1569,14 @@ export default function StoreAdminPage() {
         valor_descuento_global: priceListForm.valor_descuento_global === '' ? null : Number(priceListForm.valor_descuento_global)
       };
 
-      let targetListId = priceListForm.id;
-      if (priceListForm.id) {
-        const { error } = await supabase.from('pos_price_lists').update(payload).eq('id', priceListForm.id);
-        if (error) throw error;
-      } else {
-        const { data: inserted, error } = await supabase.from('pos_price_lists').insert([payload]).select().single();
-        if (error) throw error;
-        if (inserted?.id) targetListId = inserted.id;
-      }
+      const saveRes = await fetch('/api/store-admin/price-lists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: priceListForm.id || null, payload })
+      });
+      const saveJson = await saveRes.json();
+      if (!saveJson.ok) throw new Error(saveJson.error || 'Error al guardar lista de precios');
+      const targetListId = saveJson.id || priceListForm.id;
 
       // Upsert/clean BODY item rule in pos_price_list_items
       if (targetListId) {

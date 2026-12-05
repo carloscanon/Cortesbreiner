@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
+import { StyleTokens } from '@/lib/brainer-style-studio';
 
 interface NavItem {
   href: string;
@@ -52,13 +53,6 @@ const SHOP_DOMAINS: NavDomain[] = [
     ]
   },
   {
-    domain: 'Manufactura',
-    items: [
-      { href: '/shop/production', label: 'Producción Demanda', icon: Factory },
-      { href: '/shop/quality', label: 'Control Calidad', icon: ShieldCheck },
-    ]
-  },
-  {
     domain: 'Logística',
     items: [
       { href: '/shop/picking', label: 'Picking', icon: ClipboardList, badgeKey: 'allocated' },
@@ -81,7 +75,7 @@ const SHOP_DOMAINS: NavDomain[] = [
       { href: '/shop/monitor', label: 'Monitor & Colas', icon: Activity, badgeKey: 'unresolvedErrors' },
       { href: '/shop/audit', label: 'Auditoría', icon: History },
       { href: '/shop/settings', label: 'Reglas & Políticas', icon: Settings },
-      { href: '/shop/settings#tema', label: 'Tema & Estilo', icon: Palette },
+      { href: '/shop/settings/appearance', label: 'Brainer Style Studio', icon: Palette },
     ]
   }
 ];
@@ -91,7 +85,9 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
   const router = useRouter();
   const { user, profile, signOut } = useAuth();
   const [logoUrl, setLogoUrl] = useState('');
+  const [studioTokens, setStudioTokens] = useState<StyleTokens | null>(null);
   const [shopTheme, setShopTheme] = useState({
+    menuTheme: 'bordeaux_luxe',
     primaryColor: '#80082E',
     accentColor: '#e11d48',
     sidebarColor: '#4a0820',
@@ -107,6 +103,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         const saved = localStorage.getItem('brainer_shop_theme_v1');
         if (saved) setShopTheme(prev => ({ ...prev, ...JSON.parse(saved) }));
         else setShopTheme({
+          menuTheme: 'bordeaux_luxe',
           primaryColor: '#80082E',
           accentColor: '#e11d48',
           sidebarColor: '#4a0820',
@@ -118,10 +115,28 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
       } catch {}
     };
     loadTheme();
+    fetch('/api/shop/style-studio')
+      .then(r => r.json())
+      .then(d => {
+        if (d?.ok && d.activeTokens) {
+          setStudioTokens(d.activeTokens);
+        }
+      })
+      .catch(() => {});
+
+    const onStudioUpdate = (e: any) => {
+      const t = e?.detail;
+      if (t) {
+        setStudioTokens(t);
+      }
+    };
+
     window.addEventListener('brainer-shop-theme-updated', loadTheme);
+    window.addEventListener('brainer-shop-style-updated', onStudioUpdate);
     window.addEventListener('storage', loadTheme);
     return () => {
       window.removeEventListener('brainer-shop-theme-updated', loadTheme);
+      window.removeEventListener('brainer-shop-style-updated', onStudioUpdate);
       window.removeEventListener('storage', loadTheme);
     };
   }, []);
@@ -236,6 +251,17 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
   const unresolvedErrors = kpis.unresolvedErrors || 0;
   const recentErrors: any[] = health?.recentErrors || [];
 
+  const menuBgMap: Record<string, { bg: string; text: string; border: string }> = {
+    obsidian_glass: { bg: 'linear-gradient(180deg, #090d16 0%, #111827 100%)', text: '#f8fafc', border: 'rgba(255,255,255,0.08)' },
+    bordeaux_luxe: { bg: `linear-gradient(180deg, ${shopTheme.sidebarColor} 0%, #1a0610 100%)`, text: '#ffffff', border: 'rgba(255,255,255,0.08)' },
+    arctic_minimal: { bg: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)', text: '#0f172a', border: '#e2e8f0' },
+    midnight_indigo: { bg: 'linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%)', text: '#f8fafc', border: 'rgba(255,255,255,0.08)' },
+    aurora_neon: { bg: 'linear-gradient(180deg, #0a0a0f 0%, #18181b 100%)', text: '#ffffff', border: 'rgba(255,255,255,0.08)' },
+  };
+  const activeMenuPalette = studioTokens
+    ? { bg: studioTokens.bgPrimary, text: studioTokens.textPrimary, border: studioTokens.borderColor }
+    : (menuBgMap[shopTheme.menuTheme] || menuBgMap.bordeaux_luxe);
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: shopTheme.backgroundColor, color: '#0f172a', fontFamily: shopTheme.fontFamily, fontSize: shopTheme.fontSize }}>
       {/* SIDEBAR INTELIGENTE POR DOMINIOS */}
@@ -243,11 +269,11 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         style={{
           width: collapsed ? '74px' : '256px',
           flexShrink: 0,
-          background: `linear-gradient(180deg, ${shopTheme.sidebarColor} 0%, #1a0610 100%)`,
-          color: 'white',
+          background: activeMenuPalette.bg,
+          color: activeMenuPalette.text,
           display: 'flex',
           flexDirection: 'column',
-          borderRight: '1px solid rgba(255,255,255,0.08)',
+          borderRight: `1px solid ${activeMenuPalette.border}`,
           transition: 'width 0.18s ease',
           position: 'sticky',
           top: 0,
@@ -293,10 +319,10 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
                 </div>
               )}
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.84rem', fontWeight: '900', letterSpacing: '0.03em', whiteSpace: 'nowrap', color: '#ffffff' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: '900', letterSpacing: '0.03em', whiteSpace: 'nowrap', color: activeMenuPalette.text }}>
                   BRAINER SHOP
                 </div>
-                <div style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.75)', fontWeight: '700' }}>
+                <div style={{ fontSize: '0.62rem', color: studioTokens?.textSecondary || 'rgba(255,255,255,0.75)', fontWeight: '700' }}>
                   Command Center
                 </div>
               </div>
@@ -321,74 +347,6 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
           </button>
         </div>
 
-        {/* Selector profesional de Portales Brainer (solo SuperAdmin) */}
-        {isSuperAdmin && !collapsed && (
-          <div style={{ padding: '0.65rem 0.75rem 0.25rem', position: 'relative' }}>
-            <button
-              type="button"
-              onClick={() => setShowPortalMenu(p => !p)}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.48rem 0.7rem',
-                borderRadius: '10px',
-                backgroundColor: 'rgba(255,255,255,0.07)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                color: 'white',
-                fontSize: '0.73rem',
-                fontWeight: '800',
-                cursor: 'pointer'
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Layers size={14} color="#f472b6" /> Portal: Brainer Shop
-              </span>
-              <ChevronDown size={14} />
-            </button>
-
-            {showPortalMenu && (
-              <div style={{
-                position: 'absolute',
-                left: '0.75rem',
-                right: '0.75rem',
-                top: '100%',
-                marginTop: '0.25rem',
-                backgroundColor: '#0f172a',
-                border: '1px solid rgba(255,255,255,0.16)',
-                borderRadius: '10px',
-                padding: '0.3rem',
-                zIndex: 50,
-                boxShadow: '0 14px 28px rgba(0,0,0,0.45)'
-              }}>
-                {[
-                  { label: 'Brainer Shop (Online)', href: '/shop', icon: ShoppingBag },
-                  { label: 'Brainer ERP (Central)', href: '/', icon: Building2 },
-                  { label: 'Brainer POS (Tiendas)', href: '/pos', icon: StoreIcon },
-                ].map(p => {
-                  const PIcon = p.icon;
-                  return (
-                    <Link
-                      key={p.href}
-                      href={p.href}
-                      onClick={() => setShowPortalMenu(false)}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '0.45rem',
-                        padding: '0.45rem 0.6rem', borderRadius: '7px', fontSize: '0.74rem',
-                        fontWeight: '700', color: 'white', textDecoration: 'none',
-                        backgroundColor: p.href === '/shop' ? 'rgba(128,8,46,0.6)' : 'transparent'
-                      }}
-                    >
-                      <PIcon size={14} /> {p.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Domain Navigation */}
         <style>{`
           .shop-nav-item {
@@ -396,8 +354,8 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
           }
           .shop-nav-item:hover {
             transform: translateX(4px);
-            background: rgba(255, 255, 255, 0.11) !important;
-            color: #ffffff !important;
+            background: ${studioTokens?.hoverBg || 'rgba(255, 255, 255, 0.11)'} !important;
+            color: ${studioTokens?.hoverText || '#ffffff'} !important;
           }
           .shop-nav-item:hover .shop-nav-icon {
             transform: scale(1.12);
@@ -415,7 +373,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
                   fontWeight: '800',
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
-                  color: 'rgba(255,255,255,0.42)',
+                  color: studioTokens?.categoryColor || 'rgba(255,255,255,0.42)',
                   padding: '0 0.55rem 0.3rem'
                 }}>
                   {group.domain}
@@ -438,20 +396,20 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
                         justifyContent: collapsed ? 'center' : 'space-between',
                         gap: '0.55rem',
                         padding: collapsed ? '0.55rem' : '0.46rem 0.65rem',
-                        borderRadius: '9px',
-                        fontSize: '0.76rem',
-                        fontWeight: active ? '800' : '600',
+                        borderRadius: studioTokens ? `${studioTokens.borderRadius}px` : '9px',
+                        fontSize: studioTokens ? `${studioTokens.fontSize}px` : '0.76rem',
+                        fontWeight: active ? '800' : (studioTokens?.fontWeight || 600),
                         textDecoration: 'none',
-                        color: active ? 'white' : 'rgba(255,255,255,0.76)',
+                        color: active ? (studioTokens?.activeText || 'white') : (studioTokens?.textPrimary || 'rgba(255,255,255,0.76)'),
                         background: active
-                          ? 'linear-gradient(90deg, #80082E 0%, rgba(190,24,93,0.75) 100%)'
+                          ? (studioTokens?.activeBg || 'linear-gradient(90deg, #80082E 0%, rgba(190,24,93,0.75) 100%)')
                           : 'transparent',
-                        boxShadow: active ? '0 4px 12px rgba(128,8,46,0.35)' : 'none',
+                        boxShadow: active ? '0 4px 12px rgba(0,0,0,0.18)' : 'none',
                         transition: 'background 0.12s ease'
                       }}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
-                        <Icon size={15} style={{ flexShrink: 0 }} />
+                        <Icon size={15} color={active ? (studioTokens?.activeIcon || 'white') : (studioTokens?.iconColor || 'currentColor')} style={{ flexShrink: 0 }} />
                         {!collapsed && <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>}
                       </span>
                       {!collapsed && badgeCount > 0 && (

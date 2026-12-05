@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Settings, Save, Palette, RotateCcw } from 'lucide-react';
 
 const DEFAULT_THEME = {
+  menuTheme: 'bordeaux_luxe' as 'obsidian_glass' | 'bordeaux_luxe' | 'arctic_minimal' | 'midnight_indigo' | 'aurora_neon',
   primaryColor: '#80082E',
   accentColor: '#e11d48',
   sidebarColor: '#4a0820',
@@ -14,6 +15,14 @@ const DEFAULT_THEME = {
   borderRadius: '16px',
   density: 'comfortable' as 'compact' | 'comfortable'
 };
+
+const MENU_THEMES = [
+  { id: 'obsidian_glass', name: 'Obsidian Glass', desc: 'Oscuro elegante con brillo cian', previewBg: 'linear-gradient(180deg, #090d16 0%, #111827 100%)', previewAccent: '#06b6d4' },
+  { id: 'bordeaux_luxe', name: 'Bordeaux Luxe', desc: 'Vino profundo institucional', previewBg: 'linear-gradient(180deg, #2b0512 0%, #580a25 100%)', previewAccent: '#e11d48' },
+  { id: 'arctic_minimal', name: 'Arctic Minimal', desc: 'Claro minimalista ultra limpio', previewBg: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)', previewAccent: '#80082E' },
+  { id: 'midnight_indigo', name: 'Midnight Indigo', desc: 'Índigo espacial con acento violeta', previewBg: 'linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%)', previewAccent: '#6366f1' },
+  { id: 'aurora_neon', name: 'Aurora Neon', desc: 'Carbón con degradado magenta-ámbar', previewBg: 'linear-gradient(180deg, #0a0a0f 0%, #18181b 100%)', previewAccent: '#f43f5e' },
+] as const;
 
 export default function ShopSettingsPage() {
   const [warehouses, setWarehouses] = useState<any[]>([]);
@@ -178,6 +187,42 @@ export default function ShopSettingsPage() {
       </div>
 
       {themeMsg && <div style={{ padding: '0.65rem', borderRadius: '8px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: '0.78rem', fontWeight: '700' }}>{themeMsg}</div>}
+
+      {/* 5 Temas Modernos de Menú */}
+      <div>
+        <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#0f172a', marginBottom: '0.5rem' }}>
+          Estilo del Menú Lateral (5 Temas de Última Generación)
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '0.65rem' }}>
+          {MENU_THEMES.map(mt => {
+            const active = theme.menuTheme === mt.id;
+            return (
+              <button
+                key={mt.id}
+                type="button"
+                onClick={() => setTheme({ ...theme, menuTheme: mt.id })}
+                style={{
+                  textAlign: 'left',
+                  padding: '0.7rem',
+                  borderRadius: '12px',
+                  border: active ? `2px solid ${theme.primaryColor}` : '1px solid #cbd5e1',
+                  backgroundColor: active ? '#fff1f2' : '#f8fafc',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.4rem'
+                }}
+              >
+                <div style={{ height: '26px', borderRadius: '7px', background: mt.previewBg, border: '1px solid rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', padding: '0 0.45rem' }}>
+                  <span style={{ width: '28px', height: '8px', borderRadius: '999px', backgroundColor: mt.previewAccent }} />
+                </div>
+                <div style={{ fontSize: '0.76rem', fontWeight: '900', color: '#0f172a' }}>{mt.name}</div>
+                <div style={{ fontSize: '0.66rem', color: '#64748b' }}>{mt.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.9rem', fontSize: '0.8rem' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
