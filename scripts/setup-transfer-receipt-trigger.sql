@@ -9,8 +9,10 @@ RETURNS TRIGGER AS $$
 DECLARE
   v_barcodes TEXT[];
 BEGIN
-  -- Solo actuar cuando el traslado pasa a estado 'Recibida'
-  IF NEW.estado = 'Recibida' AND (OLD.estado IS DISTINCT FROM 'Recibida') AND NEW.warehouse_dest_id IS NOT NULL THEN
+  -- Actuar cuando el traslado pasa a estado 'Recibida' o 'Parcialmente Recibida'
+  IF NEW.estado IN ('Recibida', 'Parcialmente Recibida')
+     AND (OLD.estado IS NULL OR OLD.estado NOT IN ('Recibida', 'Parcialmente Recibida'))
+     AND NEW.warehouse_dest_id IS NOT NULL THEN
     -- Recolectar todos los códigos de barras de los ítems de este traslado
     SELECT ARRAY_AGG(DISTINCT TRIM(bc))
     INTO v_barcodes
