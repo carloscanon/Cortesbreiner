@@ -1,7 +1,8 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import {
   CreditCard, CheckCircle2, Clock, DollarSign, Users, FileText, Printer,
   Search, X, Loader2, ChevronDown, ChevronUp, AlertCircle, Building2,
@@ -9,7 +10,7 @@ import {
   Plus, Trash2, Tag, Percent
 } from 'lucide-react';
 
-// ── Types ────────────────────────────────────────────────────────────────────
+// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface DiscountItem {
   id: string;
@@ -84,17 +85,17 @@ interface Payment {
 
 const METODOS_PAGO = ['Transferencia Bancaria', 'Efectivo', 'Cheque', 'Nequi', 'Daviplata', 'Otro'];
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function formatCOP(n: number) {
   return `$${n.toLocaleString('es-CO')}`;
 }
 function fmtDate(s: string | null) {
-  if (!s) return '—';
+  if (!s) return 'â€”';
   return new Date(s).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-// ── Printable Receipt ─────────────────────────────────────────────────────────
+// â”€â”€ Printable Receipt â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function PrintReceipt({ group, paymentRef, metodo, obs, companyName, paymentNumber }: {
   group: WorkshopGroup;
@@ -117,7 +118,7 @@ function PrintReceipt({ group, paymentRef, metodo, obs, companyName, paymentNumb
         <div>
           <p style={{ margin: 0, fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', color: '#555' }}>Taller Satélite</p>
           <p style={{ margin: '2px 0 0', fontWeight: '900', fontSize: '13px' }}>{group.workshopName}</p>
-          <p style={{ margin: '1px 0 0', fontSize: '10px' }}>Responsable: {group.responsable || '—'}</p>
+          <p style={{ margin: '1px 0 0', fontSize: '10px' }}>Responsable: {group.responsable || 'â€”'}</p>
         </div>
         <div style={{ textAlign: 'right' }}>
           <p style={{ margin: 0, fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', color: '#555' }}>Método de Pago</p>
@@ -137,8 +138,8 @@ function PrintReceipt({ group, paymentRef, metodo, obs, companyName, paymentNumb
         <tbody>
           {group.inspections.map((insp, idx) => (
             <tr key={insp.id} style={{ background: idx % 2 === 0 ? '#fff' : '#f8f8f8', borderBottom: '1px solid #eee' }}>
-              <td style={{ padding: '5px 6px', fontWeight: '800' }}>{insp.sewing_orders?.confeccion_code || insp.orders?.internal_code || '—'}</td>
-              <td style={{ padding: '5px 6px' }}>{insp.sewing_orders?.parent_order?.client_name || insp.orders?.client_name || '—'}</td>
+              <td style={{ padding: '5px 6px', fontWeight: '800' }}>{insp.sewing_orders?.confeccion_code || insp.orders?.internal_code || 'â€”'}</td>
+              <td style={{ padding: '5px 6px' }}>{insp.sewing_orders?.parent_order?.client_name || insp.orders?.client_name || 'â€”'}</td>
               <td style={{ padding: '5px 6px', fontWeight: '700', textAlign: 'center' }}>{insp.items_approved}</td>
               <td style={{ padding: '5px 6px', textAlign: 'right' }}>{formatCOP(insp.valor_prenda || 0)}</td>
               <td style={{ padding: '5px 6px', textAlign: 'right', color: '#c00' }}>{formatCOP(insp.descuento_defectos || 0)}</td>
@@ -170,7 +171,7 @@ function PrintReceipt({ group, paymentRef, metodo, obs, companyName, paymentNumb
               </span>
               {group.customDiscounts.map((d, dIdx) => (
                 <div key={d.id || dIdx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: '#b91c1c', padding: '1px 0' }}>
-                  <span>• {d.motivo}:</span>
+                  <span>â€¢ {d.motivo}:</span>
                   <span style={{ fontWeight: '700' }}>-{formatCOP(d.monto)}</span>
                 </div>
               ))}
@@ -209,9 +210,10 @@ function PrintReceipt({ group, paymentRef, metodo, obs, companyName, paymentNumb
   );
 }
 
-// ── Main Component ────────────────────────────────────────────────────────────
+// â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export default function WorkshopPaymentsPage() {
+  const breiner2 = useBrainer2();
   // Data
   const [pendingInspections, setPendingInspections] = useState<Inspection[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -244,8 +246,8 @@ export default function WorkshopPaymentsPage() {
   // Modal detalle de prendas por orden
   const [inspectingOrderGarments, setInspectingOrderGarments] = useState<Inspection | null>(null);
 
-  // ── Fetch ─────────────────────────────────────────────────────────────────
-  // ── Realtime & Subscriptions ──────────────────────────────────────────────
+  // â”€â”€ Fetch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // â”€â”€ Realtime & Subscriptions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     fetchAll();
     loadCompany();
@@ -324,7 +326,7 @@ export default function WorkshopPaymentsPage() {
     finally { setLoading(false); }
   };
 
-  // ── Grouping ──────────────────────────────────────────────────────────────
+  // â”€â”€ Grouping â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const grouped: WorkshopGroup[] = (() => {
     const map: Record<string, WorkshopGroup> = {};
     for (const insp of pendingInspections) {
@@ -346,7 +348,7 @@ export default function WorkshopPaymentsPage() {
     return Object.values(map).sort((a, b) => b.totalNeto - a.totalNeto);
   })();
 
-  // ── KPIs ──────────────────────────────────────────────────────────────────
+  // â”€â”€ KPIs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const totalPendiente = grouped.reduce((s, g) => s + g.totalNeto, 0);
   const talleresPendientes = grouped.length;
   const thisMonth = new Date().toISOString().slice(0, 7);
@@ -423,7 +425,7 @@ export default function WorkshopPaymentsPage() {
     }
   };
 
-  // ── Confirm Payment ────────────────────────────────────────────────────────
+  // â”€â”€ Confirm Payment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedGroup || saving) return;
@@ -440,7 +442,7 @@ export default function WorkshopPaymentsPage() {
       // Preparar observaciones con desglose de descuentos si existen
       let finalObs = obs.trim();
       if (allDiscountsBreakdown.length > 0) {
-        const discText = allDiscountsBreakdown.map(d => `• ${d.motivo}: -${formatCOP(d.monto)}`).join('\n');
+        const discText = allDiscountsBreakdown.map(d => `â€¢ ${d.motivo}: -${formatCOP(d.monto)}`).join('\n');
         const breakdownSection = `[DESCUENTOS APLICADOS]:\n${discText}`;
         finalObs = finalObs ? `${finalObs}\n\n${breakdownSection}` : breakdownSection;
       }
@@ -465,7 +467,7 @@ export default function WorkshopPaymentsPage() {
       });
       if (insErr) throw insErr;
 
-      // 2. Update quality_inspections pago_status → 'Pagado' for ONLY selected orders
+      // 2. Update quality_inspections pago_status â†’ 'Pagado' for ONLY selected orders
       const ids = activeInspections.map(i => i.id);
       const { error: updErr } = await supabase
         .from('quality_inspections')
@@ -474,7 +476,7 @@ export default function WorkshopPaymentsPage() {
       if (updErr) throw updErr;
 
       const remainingCount = g.inspections.length - activeInspections.length;
-      alert(`✅ Pago registrado correctamente para ${g.workshopName}.\nComprobante No.: ${payNumber}\n${remainingCount > 0 ? `Quedan ${remainingCount} órdenes pendientes por pagar a este taller.` : 'Todas las órdenes de este taller han quedado pagadas.'}`);
+      alert(`âœ… Pago registrado correctamente para ${g.workshopName}.\nComprobante No.: ${payNumber}\n${remainingCount > 0 ? `Quedan ${remainingCount} órdenes pendientes por pagar a este taller.` : 'Todas las órdenes de este taller han quedado pagadas.'}`);
       setShowModal(false);
       setShowPreview(false);
       setPaymentRef('');
@@ -493,7 +495,7 @@ export default function WorkshopPaymentsPage() {
     }
   };
 
-  // ── History filter ─────────────────────────────────────────────────────────
+  // â”€â”€ History filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const filteredHistory = payments.filter(p => {
     const q = searchHistory.toLowerCase();
     const matchSearch = !q || p.workshop_name.toLowerCase().includes(q) || (p.numero_referencia || '').toLowerCase().includes(q);
@@ -501,7 +503,7 @@ export default function WorkshopPaymentsPage() {
     return matchSearch && matchStatus;
   });
 
-  // ── Print ──────────────────────────────────────────────────────────────────
+  // â”€â”€ Print â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handlePrint = () => {
     const el = document.getElementById('printable-receipt');
     if (!el) return;
@@ -516,7 +518,7 @@ export default function WorkshopPaymentsPage() {
     setTimeout(() => { w.print(); w.close(); }, 400);
   };
 
-  // ── UI Helper ──────────────────────────────────────────────────────────────
+  // â”€â”€ UI Helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const KPI = ({ icon: Icon, label, value, sub, color }: { icon: any; label: string; value: string; sub?: string; color: string }) => (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'white', borderRadius: '16px', padding: '1.5rem', border: `1px solid ${color}20`, boxShadow: `0 4px 20px ${color}15` }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -532,39 +534,90 @@ export default function WorkshopPaymentsPage() {
     </div>
   );
 
-  // ── Render ─────────────────────────────────────────────────────────────────
+  // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   return (
     <div className="main-content" style={{ padding: '2rem', backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       {/* Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'linear-gradient(135deg, #7c3aed, #4f46e5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <CreditCard size={22} color="white" />
-            </div>
-            <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: '950', color: '#0f172a' }}>Pagos a Talleres Satélite</h1>
-          </div>
-          <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>Liquidación y comprobantes de pago por órdenes de confección aprobadas en calidad</p>
+      {breiner2 ? (
+        <div style={{ marginBottom: '2rem' }}>
+          <BrainerHeroBanner
+            title="Pagos a Talleres Satélite"
+            subtitle="Liquidación y comprobantes de pago por órdenes de confección aprobadas en calidad"
+            icon={<Banknote size={28} />}
+            actions={
+              <button
+                onClick={fetchAll}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 1.1rem', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.3)', backgroundColor: 'rgba(255,255,255,0.16)', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', color: 'white' }}
+              >
+                <RefreshCw size={15} /> Actualizar
+              </button>
+            }
+          />
         </div>
-        <button
-          onClick={fetchAll}
-          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', borderRadius: '10px', border: '1.5px solid #e2e8f0', backgroundColor: 'white', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', color: '#475569' }}
-        >
-          <RefreshCw size={15} /> Actualizar
-        </button>
-      </div>
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
+              <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'linear-gradient(135deg, #B70B50, #80082E)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CreditCard size={22} color="white" />
+              </div>
+              <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: '950', color: '#0f172a' }}>Pagos a Talleres Satélite</h1>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>Liquidación y comprobantes de pago por órdenes de confección aprobadas en calidad</p>
+          </div>
+          <button
+            onClick={fetchAll}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', borderRadius: '10px', border: '1.5px solid #e2e8f0', backgroundColor: 'white', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', color: '#475569' }}
+          >
+            <RefreshCw size={15} /> Actualizar
+          </button>
+        </div>
+      )}
 
       {/* KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
-        <KPI icon={DollarSign} label="Total Pendiente de Pago" value={formatCOP(totalPendiente)} sub={`${talleresPendientes} taller${talleresPendientes !== 1 ? 'es' : ''} con saldo`} color="#f59e0b" />
-        <KPI icon={Users} label="Talleres con Liquidación" value={`${talleresPendientes}`} sub="Con inspecciones autorizadas" color="#7c3aed" />
-        <KPI icon={TrendingUp} label="Pagado este Mes" value={formatCOP(pagadoMes)} sub={`${numPagosMes} pago${numPagosMes !== 1 ? 's' : ''} registrado${numPagosMes !== 1 ? 's' : ''}`} color="#10b981" />
-        <KPI icon={Receipt} label="Total Pagos Histórico" value={`${payments.length}`} sub="Desde el inicio del sistema" color="#3b82f6" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
+        {[
+          { icon: DollarSign, label: 'Total Pendiente de Pago', value: formatCOP(totalPendiente), sub: `${talleresPendientes} taller${talleresPendientes !== 1 ? 'es' : ''} con saldo`, color: '#d97706', bg: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)' },
+          { icon: Users, label: 'Talleres con Liquidación', value: `${talleresPendientes}`, sub: 'Con inspecciones autorizadas', color: '#80082E', bg: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)' },
+          { icon: TrendingUp, label: 'Pagado este Mes', value: formatCOP(pagadoMes), sub: `${numPagosMes} pago${numPagosMes !== 1 ? 's' : ''} registrado${numPagosMes !== 1 ? 's' : ''}`, color: '#059669', bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)' },
+          { icon: Receipt, label: 'Total Pagos Histórico', value: `${payments.length}`, sub: 'Desde el inicio del sistema', color: '#B70B50', bg: 'linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%)' }
+        ].map((k, idx) => (
+          <div key={idx} className="card" style={{
+            padding: '1.35rem 1.45rem',
+            borderRadius: '18px',
+            background: k.bg,
+            border: `2px solid ${k.color}45`,
+            boxShadow: `0 8px 22px -6px ${k.color}30`,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1.1rem'
+          }}>
+            <div style={{
+              width: '54px',
+              height: '54px',
+              borderRadius: '15px',
+              backgroundColor: k.color,
+              color: 'white',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              boxShadow: `0 6px 16px ${k.color}45`
+            }}>
+              <k.icon size={26} />
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <span style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k.label}</span>
+              <h3 style={{ fontSize: '1.65rem', fontWeight: '950', margin: '0.15rem 0', color: k.color, lineHeight: 1.08, wordBreak: 'break-word' }}>{k.value}</h3>
+              <p style={{ fontSize: '0.72rem', color: '#334155', margin: 0, fontWeight: '700' }}>{k.sub}</p>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', borderBottom: '2px solid #e2e8f0', paddingBottom: '0' }}>
-        {[{ key: 'pending', label: '⏳ Pendientes de Pago', count: grouped.length }, { key: 'history', label: '✅ Historial de Pagos', count: payments.length }].map(t => (
+        {[{ key: 'pending', label: 'â³ Pendientes de Pago', count: grouped.length }, { key: 'history', label: 'âœ… Historial de Pagos', count: payments.length }].map(t => (
           <button
             key={t.key}
             onClick={() => setActiveTab(t.key as any)}
@@ -575,8 +628,8 @@ export default function WorkshopPaymentsPage() {
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              borderBottom: activeTab === t.key ? '3px solid #7c3aed' : '3px solid transparent',
-              color: activeTab === t.key ? '#7c3aed' : '#64748b',
+              borderBottom: activeTab === t.key ? '3px solid #B70B50' : '3px solid transparent',
+              color: activeTab === t.key ? '#B70B50' : '#64748b',
               display: 'flex',
               alignItems: 'center',
               gap: '0.5rem',
@@ -585,7 +638,7 @@ export default function WorkshopPaymentsPage() {
             }}
           >
             {t.label}
-            <span style={{ padding: '0.1rem 0.5rem', borderRadius: '999px', backgroundColor: activeTab === t.key ? '#ede9fe' : '#f1f5f9', color: activeTab === t.key ? '#7c3aed' : '#64748b', fontSize: '0.7rem', fontWeight: '900' }}>{t.count}</span>
+            <span style={{ padding: '0.1rem 0.5rem', borderRadius: '999px', backgroundColor: activeTab === t.key ? '#fce7f3' : '#f1f5f9', color: activeTab === t.key ? '#B70B50' : '#64748b', fontSize: '0.7rem', fontWeight: '900' }}>{t.count}</span>
           </button>
         ))}
       </div>
@@ -593,11 +646,11 @@ export default function WorkshopPaymentsPage() {
       {/* Loading */}
       {loading && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '5rem' }}>
-          <Loader2 size={36} className="animate-spin" color="#7c3aed" />
+          <Loader2 size={36} className="animate-spin" color="#B70B50" />
         </div>
       )}
 
-      {/* ── PENDING TAB ── */}
+      {/* â”€â”€ PENDING TAB â”€â”€ */}
       {!loading && activeTab === 'pending' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {grouped.length === 0 ? (
@@ -613,7 +666,7 @@ export default function WorkshopPaymentsPage() {
                 {/* Card Header */}
                 <div style={{ padding: '1.5rem 1.75rem', background: 'linear-gradient(135deg, #faf5ff, #f5f3ff)', borderBottom: isOpen ? '1px solid #e2e8f0' : 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 4px 12px rgba(124,58,237,0.3)' }}>
+                    <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'linear-gradient(135deg, #B70B50, #80082E)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 4px 12px rgba(124,58,237,0.3)' }}>
                       <Building2 size={22} color="white" />
                     </div>
                     <div>
@@ -637,7 +690,7 @@ export default function WorkshopPaymentsPage() {
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <p style={{ margin: 0, fontSize: '0.65rem', fontWeight: '800', textTransform: 'uppercase', color: '#94a3b8' }}>Neto a Pagar</p>
-                        <p style={{ margin: 0, fontWeight: '950', fontSize: '1.25rem', color: '#7c3aed' }}>{formatCOP(g.totalNeto)}</p>
+                        <p style={{ margin: 0, fontWeight: '950', fontSize: '1.25rem', color: '#B70B50' }}>{formatCOP(g.totalNeto)}</p>
                       </div>
                     </div>
                     <button
@@ -650,9 +703,9 @@ export default function WorkshopPaymentsPage() {
                         setShowModal(true);
                         setShowPreview(false);
                       }}
-                      style={{ padding: '0.65rem 1.4rem', borderRadius: '10px', backgroundColor: '#7c3aed', color: 'white', border: 'none', fontSize: '0.8rem', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 4px 12px rgba(124,58,237,0.3)', whiteSpace: 'nowrap', transition: 'all 0.2s' }}
-                      onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#6d28d9')}
-                      onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#7c3aed')}
+                      style={{ padding: '0.65rem 1.4rem', borderRadius: '10px', backgroundColor: '#B70B50', color: 'white', border: 'none', fontSize: '0.8rem', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 4px 12px rgba(124,58,237,0.3)', whiteSpace: 'nowrap', transition: 'all 0.2s' }}
+                      onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#80082E')}
+                      onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#B70B50')}
                     >
                       <CreditCard size={15} /> Generar Liquidación
                     </button>
@@ -678,14 +731,14 @@ export default function WorkshopPaymentsPage() {
                       <tbody>
                         {g.inspections.map((insp, idx) => {
                           const rawDate = insp.sewing_orders?.created_at || insp.orders?.created_at || insp.created_at;
-                          const formattedOrderDate = rawDate ? new Date(rawDate).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+                          const formattedOrderDate = rawDate ? new Date(rawDate).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'â€”';
                           const prodName = insp.sewing_orders?.products?.nombre_producto || insp.sewing_orders?.parent_order?.client_name || insp.orders?.client_name || 'Prenda Confección';
                           const prodCat = insp.sewing_orders?.products?.categoria ? ` (${insp.sewing_orders.products.categoria})` : '';
 
                           return (
                             <tr key={insp.id} style={{ borderBottom: '1px solid #f1f5f9', background: idx % 2 === 0 ? 'white' : '#fafafa' }}>
-                              <td style={{ padding: '0.85rem 1rem', fontWeight: '900', color: '#7c3aed', whiteSpace: 'nowrap' }}>
-                                {insp.sewing_orders?.confeccion_code || insp.orders?.internal_code || '—'}
+                              <td style={{ padding: '0.85rem 1rem', fontWeight: '900', color: '#B70B50', whiteSpace: 'nowrap' }}>
+                                {insp.sewing_orders?.confeccion_code || insp.orders?.internal_code || 'â€”'}
                               </td>
                               <td style={{ padding: '0.85rem 1rem', textAlign: 'center', color: '#475569', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
                                 {formattedOrderDate}
@@ -701,10 +754,10 @@ export default function WorkshopPaymentsPage() {
                               </td>
                               <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: '700' }}>{formatCOP(insp.valor_prenda || 0)}</td>
                               <td style={{ padding: '0.85rem 1rem', textAlign: 'right', color: '#ef4444', fontWeight: '700' }}>
-                                {insp.descuento_defectos > 0 ? `-${formatCOP(insp.descuento_defectos)}` : '—'}
+                                {insp.descuento_defectos > 0 ? `-${formatCOP(insp.descuento_defectos)}` : 'â€”'}
                               </td>
                               <td style={{ padding: '0.85rem 1rem', textAlign: 'right', color: '#10b981', fontWeight: '700' }}>
-                                {insp.pago_empaque > 0 ? `+${formatCOP(insp.pago_empaque)}` : '—'}
+                                {insp.pago_empaque > 0 ? `+${formatCOP(insp.pago_empaque)}` : 'â€”'}
                               </td>
                               <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: '950', fontSize: '0.95rem', color: '#0f172a' }}>
                                 {formatCOP(insp.valor_pagar || 0)}
@@ -714,9 +767,9 @@ export default function WorkshopPaymentsPage() {
                                   type="button"
                                   onClick={() => setInspectingOrderGarments(insp)}
                                   style={{
-                                    border: '1px solid #ddd6fe',
-                                    backgroundColor: '#ede9fe',
-                                    color: '#6d28d9',
+                                    border: '1px solid #fbcfe8',
+                                    backgroundColor: '#fce7f3',
+                                    color: '#80082E',
                                     padding: '0.3rem 0.6rem',
                                     borderRadius: '6px',
                                     fontSize: '0.72rem',
@@ -735,14 +788,14 @@ export default function WorkshopPaymentsPage() {
                         })}
                       </tbody>
                       <tfoot>
-                        <tr style={{ background: 'linear-gradient(135deg, #faf5ff, #ede9fe)', borderTop: '2px solid #7c3aed' }}>
-                          <td colSpan={3} style={{ padding: '0.85rem 1rem', fontWeight: '900', fontSize: '0.8rem', textTransform: 'uppercase', color: '#7c3aed' }}>TOTALES</td>
+                        <tr style={{ background: 'linear-gradient(135deg, #faf5ff, #fce7f3)', borderTop: '2px solid #B70B50' }}>
+                          <td colSpan={3} style={{ padding: '0.85rem 1rem', fontWeight: '900', fontSize: '0.8rem', textTransform: 'uppercase', color: '#B70B50' }}>TOTALES</td>
                           <td style={{ padding: '0.85rem 1rem', textAlign: 'center', fontWeight: '950', color: '#10b981', fontSize: '0.95rem' }}>{g.totalPrendas}</td>
                           <td />
                           <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: '950' }}>{formatCOP(g.totalBruto)}</td>
                           <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: '950', color: '#ef4444' }}>-{formatCOP(g.totalDescuentos)}</td>
                           <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: '950', color: '#10b981' }}>+{formatCOP(g.totalEmpaque)}</td>
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: '950', fontSize: '1.05rem', color: '#7c3aed' }}>{formatCOP(g.totalNeto)}</td>
+                          <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: '950', fontSize: '1.05rem', color: '#B70B50' }}>{formatCOP(g.totalNeto)}</td>
                           <td />
                         </tr>
                       </tfoot>
@@ -755,7 +808,7 @@ export default function WorkshopPaymentsPage() {
         </div>
       )}
 
-      {/* ── HISTORY TAB ── */}
+      {/* â”€â”€ HISTORY TAB â”€â”€ */}
       {!loading && activeTab === 'history' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Filters */}
@@ -773,7 +826,7 @@ export default function WorkshopPaymentsPage() {
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               {['all', 'Pagado', 'Anulado'].map(s => (
                 <button key={s} onClick={() => setHistoryStatus(s)}
-                  style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: '1.5px solid #e2e8f0', fontSize: '0.75rem', fontWeight: '800', backgroundColor: historyStatus === s ? '#7c3aed' : 'white', color: historyStatus === s ? 'white' : '#475569', cursor: 'pointer' }}>
+                  style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: '1.5px solid #e2e8f0', fontSize: '0.75rem', fontWeight: '800', backgroundColor: historyStatus === s ? '#B70B50' : 'white', color: historyStatus === s ? 'white' : '#475569', cursor: 'pointer' }}>
                   {s === 'all' ? 'Todos' : s}
                 </button>
               ))}
@@ -802,12 +855,12 @@ export default function WorkshopPaymentsPage() {
                         {fmtDate(p.paid_at || p.created_at)}
                       </td>
                       <td style={{ padding: '0.875rem 1rem', fontWeight: '800', color: '#0f172a' }}>{p.workshop_name}</td>
-                      <td style={{ padding: '0.875rem 1rem', textAlign: 'center', fontWeight: '800', color: '#7c3aed' }}>{p.total_prendas}</td>
+                      <td style={{ padding: '0.875rem 1rem', textAlign: 'center', fontWeight: '800', color: '#B70B50' }}>{p.total_prendas}</td>
                       <td style={{ padding: '0.875rem 1rem', color: '#475569' }}>{formatCOP(p.total_bruto)}</td>
                       <td style={{ padding: '0.875rem 1rem', color: '#ef4444' }}>-{formatCOP(p.total_descuentos)}</td>
                       <td style={{ padding: '0.875rem 1rem', fontWeight: '950', color: '#10b981', fontSize: '0.9rem' }}>{formatCOP(p.total_neto)}</td>
                       <td style={{ padding: '0.875rem 1rem' }}>{p.metodo_pago}</td>
-                      <td style={{ padding: '0.875rem 1rem', color: '#64748b', fontSize: '0.75rem', fontFamily: 'monospace' }}>{p.numero_referencia || '—'}</td>
+                      <td style={{ padding: '0.875rem 1rem', color: '#64748b', fontSize: '0.75rem', fontFamily: 'monospace' }}>{p.numero_referencia || 'â€”'}</td>
                       <td style={{ padding: '0.875rem 1rem' }}>
                         <span style={{
                           padding: '0.25rem 0.65rem', borderRadius: '999px', fontSize: '0.68rem', fontWeight: '900',
@@ -834,15 +887,15 @@ export default function WorkshopPaymentsPage() {
         </div>
       )}
 
-      {/* ── LIQUIDATION MODAL ── */}
+      {/* â”€â”€ LIQUIDATION MODAL â”€â”€ */}
       {showModal && selectedGroup && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, backdropFilter: 'blur(8px)', padding: '1rem' }}>
           <div className="card" style={{ width: '100%', maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto', padding: 0, borderRadius: '20px', boxShadow: '0 25px 60px rgba(0,0,0,0.25)' }}>
             {/* Modal Header */}
             <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'linear-gradient(135deg, #faf5ff, white)' }}>
               <div>
-                <h3 style={{ margin: 0, fontWeight: '950', fontSize: '1.2rem', color: '#0f172a' }}>💳 Generar Liquidación de Pago</h3>
-                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: '#7c3aed', fontWeight: '700' }}>{selectedGroup.workshopName}</p>
+                <h3 style={{ margin: 0, fontWeight: '950', fontSize: '1.2rem', color: '#0f172a' }}>ðŸ’³ Generar Liquidación de Pago</h3>
+                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: '#B70B50', fontWeight: '700' }}>{selectedGroup.workshopName}</p>
               </div>
               <button onClick={() => { setShowModal(false); setShowPreview(false); }} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b' }}>
                 <X size={22} />
@@ -851,9 +904,9 @@ export default function WorkshopPaymentsPage() {
 
             {/* Toggle between form and preview */}
             <div style={{ display: 'flex', gap: '0', borderBottom: '1px solid #f1f5f9' }}>
-              {[{ key: false, label: '📋 Detalle y Pago' }, { key: true, label: '🖨️ Vista Previa Comprobante' }].map(t => (
+              {[{ key: false, label: 'ðŸ“‹ Detalle y Pago' }, { key: true, label: 'ðŸ–¨ï¸ Vista Previa Comprobante' }].map(t => (
                 <button key={String(t.key)} onClick={() => setShowPreview(t.key)}
-                  style={{ flex: 1, padding: '0.75rem', fontSize: '0.8rem', fontWeight: '800', border: 'none', background: showPreview === t.key ? '#ede9fe' : 'white', color: showPreview === t.key ? '#7c3aed' : '#64748b', cursor: 'pointer', borderBottom: showPreview === t.key ? '3px solid #7c3aed' : '3px solid transparent', transition: 'all 0.15s' }}>
+                  style={{ flex: 1, padding: '0.75rem', fontSize: '0.8rem', fontWeight: '800', border: 'none', background: showPreview === t.key ? '#fce7f3' : 'white', color: showPreview === t.key ? '#B70B50' : '#64748b', cursor: 'pointer', borderBottom: showPreview === t.key ? '3px solid #B70B50' : '3px solid transparent', transition: 'all 0.15s' }}>
                   {t.label}
                 </button>
               ))}
@@ -865,7 +918,7 @@ export default function WorkshopPaymentsPage() {
                 <div style={{ background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                     <div>
-                      <span style={{ fontSize: '0.8rem', fontWeight: '900', color: '#0f172a' }}>Plan de Pagos: Seleccionar Órdenes a Liquidar</span>
+                      <span style={{ fontSize: '0.8rem', fontWeight: '900', color: '#0f172a' }}>Plan de Pagos: Seleccionar Ã“rdenes a Liquidar</span>
                       <p style={{ margin: 0, fontSize: '0.72rem', color: '#64748b' }}>
                         {activeInspections.length} de {selectedGroup.inspections.length} órdenes seleccionadas para este pago
                       </p>
@@ -873,7 +926,7 @@ export default function WorkshopPaymentsPage() {
                     <button
                       type="button"
                       onClick={toggleSelectAllInspections}
-                      style={{ fontSize: '0.72rem', fontWeight: '800', color: '#7c3aed', background: 'white', border: '1px solid #ddd6fe', padding: '0.35rem 0.65rem', borderRadius: '6px', cursor: 'pointer' }}
+                      style={{ fontSize: '0.72rem', fontWeight: '800', color: '#B70B50', background: 'white', border: '1px solid #fbcfe8', padding: '0.35rem 0.65rem', borderRadius: '6px', cursor: 'pointer' }}
                     >
                       {selectedInspectionIds.length === selectedGroup.inspections.length ? 'Deseleccionar todas' : 'Seleccionar todas'}
                     </button>
@@ -901,7 +954,7 @@ export default function WorkshopPaymentsPage() {
                         {selectedGroup.inspections.map(insp => {
                           const isChecked = selectedInspectionIds.includes(insp.id);
                           const rawDate = insp.sewing_orders?.created_at || insp.orders?.created_at || insp.created_at;
-                          const formattedOrderDate = rawDate ? new Date(rawDate).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+                          const formattedOrderDate = rawDate ? new Date(rawDate).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'â€”';
                           const prodName = insp.sewing_orders?.products?.nombre_producto || insp.sewing_orders?.parent_order?.client_name || insp.orders?.client_name || 'Prenda Confección';
                           const prodCat = insp.sewing_orders?.products?.categoria ? ` (${insp.sewing_orders.products.categoria})` : '';
 
@@ -924,8 +977,8 @@ export default function WorkshopPaymentsPage() {
                                   style={{ cursor: 'pointer' }}
                                 />
                               </td>
-                              <td style={{ padding: '0.5rem 0.6rem', fontWeight: '800', color: isChecked ? '#7c3aed' : '#64748b', whiteSpace: 'nowrap' }}>
-                                {insp.sewing_orders?.confeccion_code || insp.orders?.internal_code || '—'}
+                              <td style={{ padding: '0.5rem 0.6rem', fontWeight: '800', color: isChecked ? '#B70B50' : '#64748b', whiteSpace: 'nowrap' }}>
+                                {insp.sewing_orders?.confeccion_code || insp.orders?.internal_code || 'â€”'}
                               </td>
                               <td style={{ padding: '0.5rem 0.6rem', textAlign: 'center', color: '#475569', fontSize: '0.72rem', whiteSpace: 'nowrap' }}>
                                 {formattedOrderDate}
@@ -940,7 +993,7 @@ export default function WorkshopPaymentsPage() {
                                 {formatCOP(insp.valor_prenda || 0)}
                               </td>
                               <td style={{ padding: '0.5rem 0.6rem', textAlign: 'right', color: insp.descuento_defectos > 0 ? '#ef4444' : '#94a3b8' }}>
-                                {insp.descuento_defectos > 0 ? `-${formatCOP(insp.descuento_defectos)}` : '—'}
+                                {insp.descuento_defectos > 0 ? `-${formatCOP(insp.descuento_defectos)}` : 'â€”'}
                               </td>
                               <td style={{ padding: '0.5rem 0.6rem', textAlign: 'right', fontWeight: '950', color: isChecked ? '#0f172a' : '#94a3b8' }}>
                                 {formatCOP(insp.valor_pagar || 0)}
@@ -951,9 +1004,9 @@ export default function WorkshopPaymentsPage() {
                                   onClick={() => setInspectingOrderGarments(insp)}
                                   title="Ver detalle del tipo de prendas de esta orden"
                                   style={{
-                                    border: '1px solid #ddd6fe',
-                                    backgroundColor: '#ede9fe',
-                                    color: '#6d28d9',
+                                    border: '1px solid #fbcfe8',
+                                    backgroundColor: '#fce7f3',
+                                    color: '#80082E',
                                     padding: '0.2rem 0.45rem',
                                     borderRadius: '6px',
                                     fontSize: '0.68rem',
@@ -975,12 +1028,12 @@ export default function WorkshopPaymentsPage() {
                   </div>
                   {activeInspections.length === 0 && (
                     <p style={{ margin: '0.4rem 0 0', fontSize: '0.72rem', color: '#ef4444', fontWeight: '700' }}>
-                      ⚠️ Debe marcar al menos una orden para generar la liquidación. Las órdenes no seleccionadas permanecerán pendientes para próximos pagos.
+                      âš ï¸ Debe marcar al menos una orden para generar la liquidación. Las órdenes no seleccionadas permanecerán pendientes para próximos pagos.
                     </p>
                   )}
                 </div>
 
-                {/* ── DISCRIMINACIÓN Y GESTIÓN DE DESCUENTOS ── */}
+                {/* â”€â”€ DISCRIMINACIÃ“N Y GESTIÃ“N DE DESCUENTOS â”€â”€ */}
                 <div style={{ background: '#fff5f5', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -1092,7 +1145,7 @@ export default function WorkshopPaymentsPage() {
                 {/* Resumen financiero de la selección */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
                   {[
-                    { label: 'Prendas a Liquidar', value: `${selectedPrendas} und`, color: '#7c3aed' },
+                    { label: 'Prendas a Liquidar', value: `${selectedPrendas} und`, color: '#B70B50' },
                     { label: 'Valor Bruto', value: formatCOP(selectedBruto), color: '#475569' },
                     { label: 'Descuentos', value: `-${formatCOP(selectedDescuentos)}`, color: '#ef4444' },
                   ].map(r => (
@@ -1104,7 +1157,7 @@ export default function WorkshopPaymentsPage() {
                 </div>
 
                 {/* Neto grande */}
-                <div style={{ padding: '1rem 1.5rem', borderRadius: '12px', background: activeInspections.length > 0 ? 'linear-gradient(135deg, #7c3aed, #6d28d9)' : '#94a3b8', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ padding: '1rem 1.5rem', borderRadius: '12px', background: activeInspections.length > 0 ? 'linear-gradient(135deg, #B70B50, #80082E)' : '#94a3b8', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
                     <p style={{ margin: 0, fontSize: '0.72rem', fontWeight: '900', color: '#c4b5fd', textTransform: 'uppercase' }}>
                       Total Neto de la Liquidación ({activeInspections.length} orden{activeInspections.length !== 1 ? 'es' : ''})
@@ -1143,7 +1196,7 @@ export default function WorkshopPaymentsPage() {
                     Cancelar
                   </button>
                   <button type="button" disabled={activeInspections.length === 0} onClick={() => setShowPreview(true)}
-                    style={{ padding: '0.75rem 1.25rem', borderRadius: '10px', border: '1.5px solid #7c3aed', background: '#ede9fe', color: '#7c3aed', fontSize: '0.83rem', fontWeight: '800', cursor: activeInspections.length === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', opacity: activeInspections.length === 0 ? 0.5 : 1 }}>
+                    style={{ padding: '0.75rem 1.25rem', borderRadius: '10px', border: '1.5px solid #B70B50', background: '#fce7f3', color: '#B70B50', fontSize: '0.83rem', fontWeight: '800', cursor: activeInspections.length === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', opacity: activeInspections.length === 0 ? 0.5 : 1 }}>
                     <Printer size={15} /> Previsualizar
                   </button>
                   <button type="submit" disabled={saving || activeInspections.length === 0}
@@ -1168,10 +1221,10 @@ export default function WorkshopPaymentsPage() {
                 <div style={{ display: 'flex', gap: '0.75rem' }}>
                   <button onClick={() => setShowPreview(false)}
                     style={{ flex: 1, padding: '0.75rem', borderRadius: '10px', border: '1.5px solid #e2e8f0', background: 'white', fontSize: '0.83rem', fontWeight: '700', cursor: 'pointer' }}>
-                    ← Volver a Selección de Órdenes
+                    â† Volver a Selección de Ã“rdenes
                   </button>
                   <button onClick={handlePrint}
-                    style={{ flex: 1, padding: '0.75rem', borderRadius: '10px', border: 'none', background: '#7c3aed', color: 'white', fontSize: '0.83rem', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+                    style={{ flex: 1, padding: '0.75rem', borderRadius: '10px', border: 'none', background: '#B70B50', color: 'white', fontSize: '0.83rem', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
                     <Printer size={15} /> Imprimir Comprobante
                   </button>
                 </div>
@@ -1181,13 +1234,13 @@ export default function WorkshopPaymentsPage() {
         </div>
       )}
 
-      {/* ── VIEW PAYMENT MODAL ── */}
+      {/* â”€â”€ VIEW PAYMENT MODAL â”€â”€ */}
       {viewingPayment && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, backdropFilter: 'blur(8px)', padding: '1rem' }}>
           <div className="card" style={{ width: '100%', maxWidth: '560px', padding: '2rem', borderRadius: '20px', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontWeight: '950', fontSize: '1.1rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Receipt size={20} color="#7c3aed" /> Detalle del Pago
+                <Receipt size={20} color="#B70B50" /> Detalle del Pago
               </h3>
               <button onClick={() => setViewingPayment(null)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b' }}><X size={20} /></button>
             </div>
@@ -1196,7 +1249,7 @@ export default function WorkshopPaymentsPage() {
                 { label: 'Taller', value: viewingPayment.workshop_name },
                 { label: 'Fecha de Pago', value: fmtDate(viewingPayment.paid_at || viewingPayment.created_at) },
                 { label: 'Método', value: viewingPayment.metodo_pago },
-                { label: 'Referencia', value: viewingPayment.numero_referencia || '—' },
+                { label: 'Referencia', value: viewingPayment.numero_referencia || 'â€”' },
                 { label: 'Total Prendas', value: `${viewingPayment.total_prendas}` },
                 { label: 'Estado', value: viewingPayment.status },
               ].map(r => (
@@ -1206,7 +1259,7 @@ export default function WorkshopPaymentsPage() {
                 </div>
               ))}
             </div>
-            <div style={{ padding: '1rem 1.25rem', borderRadius: '12px', background: 'linear-gradient(135deg, #7c3aed, #6d28d9)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '1rem 1.25rem', borderRadius: '12px', background: 'linear-gradient(135deg, #B70B50, #80082E)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <p style={{ margin: 0, fontSize: '0.7rem', color: '#c4b5fd', fontWeight: '800', textTransform: 'uppercase' }}>Neto Pagado</p>
                 <p style={{ margin: 0, fontSize: '1.75rem', fontWeight: '950', color: 'white' }}>{formatCOP(viewingPayment.total_neto)}</p>
@@ -1222,7 +1275,7 @@ export default function WorkshopPaymentsPage() {
               </div>
             )}
             <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.75rem', color: '#64748b' }}>
-              Registrado por: <strong>{viewingPayment.created_by || '—'}</strong> | {viewingPayment.inspection_ids?.length || 0} órdenes incluidas
+              Registrado por: <strong>{viewingPayment.created_by || 'â€”'}</strong> | {viewingPayment.inspection_ids?.length || 0} órdenes incluidas
             </div>
             <button onClick={() => setViewingPayment(null)}
               style={{ padding: '0.75rem', borderRadius: '10px', border: 'none', background: '#1e293b', color: 'white', fontWeight: '800', fontSize: '0.83rem', cursor: 'pointer' }}>
@@ -1232,17 +1285,17 @@ export default function WorkshopPaymentsPage() {
         </div>
       )}
 
-      {/* ── MODAL ESPECIFICACIÓN TIPO DE PRENDAS DE LA ORDEN ── */}
+      {/* â”€â”€ MODAL ESPECIFICACIÃ“N TIPO DE PRENDAS DE LA ORDEN â”€â”€ */}
       {inspectingOrderGarments && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, backdropFilter: 'blur(6px)', padding: '1.25rem' }}>
           <div className="card" style={{ width: '100%', maxWidth: '540px', padding: '1.75rem', borderRadius: '20px', boxShadow: '0 25px 60px rgba(0,0,0,0.3)', display: 'flex', flexDirection: 'column', gap: '1.2rem', backgroundColor: 'white' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.85rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontWeight: '950', fontSize: '1.15rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  👔 Tipo de Prendas a Liquidar
+                  ðŸ‘” Tipo de Prendas a Liquidar
                 </h3>
-                <span style={{ fontSize: '0.75rem', color: '#7c3aed', fontWeight: '800' }}>
-                  Orden: {inspectingOrderGarments.sewing_orders?.confeccion_code || inspectingOrderGarments.orders?.internal_code || '—'}
+                <span style={{ fontSize: '0.75rem', color: '#B70B50', fontWeight: '800' }}>
+                  Orden: {inspectingOrderGarments.sewing_orders?.confeccion_code || inspectingOrderGarments.orders?.internal_code || 'â€”'}
                 </span>
               </div>
               <button onClick={() => setInspectingOrderGarments(null)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b' }}>
@@ -1252,20 +1305,20 @@ export default function WorkshopPaymentsPage() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {/* Card principal del tipo de prenda */}
-              <div style={{ padding: '1.25rem', borderRadius: '14px', background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)', border: '1.5px solid #ddd6fe' }}>
-                <span style={{ fontSize: '0.68rem', fontWeight: '900', color: '#7c3aed', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.35rem' }}>
+              <div style={{ padding: '1.25rem', borderRadius: '14px', background: 'linear-gradient(135deg, #f5f3ff 0%, #fce7f3 100%)', border: '1.5px solid #fbcfe8' }}>
+                <span style={{ fontSize: '0.68rem', fontWeight: '900', color: '#B70B50', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.35rem' }}>
                   REFERENCIA Y TIPO DE PRODUCTO
                 </span>
                 <h4 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '950', color: '#4c1d95' }}>
                   {inspectingOrderGarments.sewing_orders?.products?.nombre_producto || inspectingOrderGarments.sewing_orders?.parent_order?.client_name || inspectingOrderGarments.orders?.client_name || 'Prenda de Confección'}
                 </h4>
                 {inspectingOrderGarments.sewing_orders?.products?.categoria && (
-                  <span style={{ display: 'inline-block', marginTop: '0.4rem', padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: '800', backgroundColor: '#7c3aed', color: 'white' }}>
+                  <span style={{ display: 'inline-block', marginTop: '0.4rem', padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: '800', backgroundColor: '#B70B50', color: 'white' }}>
                     Categoría: {inspectingOrderGarments.sewing_orders.products.categoria}
                   </span>
                 )}
                 {inspectingOrderGarments.sewing_orders?.products?.codigo_referencia && (
-                  <span style={{ display: 'inline-block', marginLeft: '0.5rem', marginTop: '0.4rem', padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: '800', backgroundColor: 'white', color: '#6d28d9', border: '1px solid #c4b5fd' }}>
+                  <span style={{ display: 'inline-block', marginLeft: '0.5rem', marginTop: '0.4rem', padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: '800', backgroundColor: 'white', color: '#80082E', border: '1px solid #c4b5fd' }}>
                     Ref: {inspectingOrderGarments.sewing_orders.products.codigo_referencia}
                   </span>
                 )}
@@ -1278,7 +1331,7 @@ export default function WorkshopPaymentsPage() {
                   <p style={{ margin: '0.2rem 0 0', fontWeight: '900', color: '#0f172a', fontSize: '0.88rem' }}>
                     {(() => {
                       const d = inspectingOrderGarments.sewing_orders?.created_at || inspectingOrderGarments.orders?.created_at || inspectingOrderGarments.created_at;
-                      return d ? new Date(d).toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' }) : '—';
+                      return d ? new Date(d).toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' }) : 'â€”';
                     })()}
                   </p>
                 </div>
@@ -1331,7 +1384,7 @@ export default function WorkshopPaymentsPage() {
                 padding: '0.75rem',
                 borderRadius: '10px',
                 border: 'none',
-                background: '#7c3aed',
+                background: '#B70B50',
                 color: 'white',
                 fontWeight: '900',
                 fontSize: '0.85rem',

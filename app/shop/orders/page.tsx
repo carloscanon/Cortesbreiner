@@ -392,6 +392,32 @@ function ShopOrdersContent() {
         </div>
       )}
 
+      {/* Tarjetas de Resumen Consolidado */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+        <div style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.85rem 1rem' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Total Pedidos</div>
+          <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#0f172a', marginTop: '0.2rem' }}>{orders.length}</div>
+        </div>
+        <div style={{ backgroundColor: 'white', border: '1px solid #fde68a', borderRadius: '12px', padding: '0.85rem 1rem' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#b45309', textTransform: 'uppercase' }}>Por Alistar / Proceso</div>
+          <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#d97706', marginTop: '0.2rem' }}>
+            {orders.filter(o => !['dispatched', 'delivered', 'cancelled'].includes(String(o.status || '').toLowerCase())).length}
+          </div>
+        </div>
+        <div style={{ backgroundColor: 'white', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '0.85rem 1rem' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#15803d', textTransform: 'uppercase' }}>Despachados / Entregados</div>
+          <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#16a34a', marginTop: '0.2rem' }}>
+            {orders.filter(o => ['dispatched', 'delivered'].includes(String(o.status || '').toLowerCase())).length}
+          </div>
+        </div>
+        <div style={{ backgroundColor: 'white', border: '1px solid #fecdd3', borderRadius: '12px', padding: '0.85rem 1rem' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#80082E', textTransform: 'uppercase' }}>Valor Consolidado</div>
+          <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#80082E', marginTop: '0.2rem' }}>
+            ${orders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0).toLocaleString('es-CO')}
+          </div>
+        </div>
+      </div>
+
       {/* Quick Stage Views */}
       <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
         {quickTabs.map(t => {

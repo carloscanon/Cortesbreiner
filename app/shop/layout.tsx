@@ -62,19 +62,11 @@ const SHOP_DOMAINS: NavDomain[] = [
     ]
   },
   {
-    domain: 'Finanzas',
-    items: [
-      { href: '/shop/billing', label: 'Facturación', icon: FileText },
-      { href: '/shop/payments', label: 'Pagos & Conciliación', icon: CreditCard },
-    ]
-  },
-  {
     domain: 'Administración',
     items: [
       { href: '/shop/integrations', label: 'Conector Shopify', icon: Plug },
       { href: '/shop/monitor', label: 'Monitor & Colas', icon: Activity, badgeKey: 'unresolvedErrors' },
       { href: '/shop/audit', label: 'Auditoría', icon: History },
-      { href: '/shop/settings', label: 'Reglas & Políticas', icon: Settings },
       { href: '/shop/settings/appearance', label: 'Brainer Style Studio', icon: Palette },
     ]
   }
@@ -85,6 +77,20 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
   const router = useRouter();
   const { user, profile, signOut } = useAuth();
   const [logoUrl, setLogoUrl] = useState('');
+  const [menuSearch, setMenuSearch] = useState('');
+  const [openDomains, setOpenDomains] = useState<Record<string, boolean>>({
+    'Dirección': true,
+    'Comercio Electrónico': true,
+    'Abastecimiento': false,
+    'Logística': false,
+    'Administración': false
+  });
+  useEffect(() => {
+    const activeGroup = SHOP_DOMAINS.find(g => g.items.some(it => pathname === it.href));
+    if (activeGroup) {
+      setOpenDomains(prev => ({ ...prev, [activeGroup.domain]: true }));
+    }
+  }, [pathname]);
   const [studioTokens, setStudioTokens] = useState<StyleTokens | null>(null);
   const [shopTheme, setShopTheme] = useState({
     menuTheme: 'bordeaux_luxe',
@@ -364,23 +370,64 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
             transition: transform 0.2s ease;
           }
         `}</style>
-        <nav style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0.6rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {SHOP_DOMAINS.map(group => (
+        <nav style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0.6rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          {!collapsed && (
+            <div style={{ position: 'relative', marginBottom: '0.2rem' }}>
+              <Search size={13} style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.5)' }} />
+              <input
+                type="text"
+                value={menuSearch}
+                onChange={e => setMenuSearch(e.target.value)}
+                placeholder="Buscar en Shop..."
+                style={{
+                  width: '100%',
+                  padding: '0.42rem 0.65rem 0.42rem 2rem',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  color: 'white',
+                  fontSize: '0.74rem',
+                  outline: 'none'
+                }}
+              />
+            </div>
+          )}
+          {SHOP_DOMAINS.map(group => {
+            const q = menuSearch.trim().toLowerCase();
+            const filteredItems = q
+              ? group.items.filter(it => it.label.toLowerCase().includes(q) || group.domain.toLowerCase().includes(q))
+              : group.items;
+            if (q && filteredItems.length === 0) return null;
+            const isOpen = collapsed || Boolean(q) || openDomains[group.domain] !== false;
+            return (
             <div key={group.domain}>
               {!collapsed && (
-                <div style={{
-                  fontSize: '0.62rem',
-                  fontWeight: '800',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                  color: studioTokens?.categoryColor || 'rgba(255,255,255,0.42)',
-                  padding: '0 0.55rem 0.3rem'
-                }}>
-                  {group.domain}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenDomains(prev => ({ ...prev, [group.domain]: !isOpen }))}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.64rem',
+                    fontWeight: '800',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
+                    color: studioTokens?.categoryColor || 'rgba(255,255,255,0.58)',
+                    padding: '0.25rem 0.55rem 0.35rem'
+                  }}
+                >
+                  <span>{group.domain}</span>
+                  <ChevronDown size={13} style={{ transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s ease' }} />
+                </button>
               )}
+              {isOpen && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
-                {group.items.map(item => {
+                {filteredItems.map(item => {
                   const Icon = item.icon;
                   const active = pathname === item.href;
                   const badgeCount = item.badgeKey ? Number(kpis[item.badgeKey] || 0) : 0;
@@ -428,8 +475,10 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
                   );
                 })}
               </div>
+              )}
             </div>
-          ))}
+            );
+          })}
         </nav>
 
         {/* Footer User + Logout */}

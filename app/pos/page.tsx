@@ -1086,16 +1086,27 @@ export default function POSPage() {
     }
   };
 
-  // Load inline Sales Logs
+  // Load inline Sales Logs (paginated to bypass Supabase 1000-row limit)
   const fetchInlineSales = async () => {
     try {
       if (!selectedStore) return;
-      const { data } = await supabase
-        .from('pos_sales')
-        .select('*, pos_payments(*), items:pos_sale_items(*, products(nombre_producto, codigo_referencia, imagen_url), colors(nombre_color), sizes(codigo_talla))')
-        .eq('store_id', selectedStore.id)
-        .order('created_at', { ascending: false });
-      setSalesLogs(data || []);
+      const allSales: any[] = [];
+      const pageSize = 1000;
+      let offset = 0;
+      while (true) {
+        const { data, error } = await supabase
+          .from('pos_sales')
+          .select('*, pos_payments(*), items:pos_sale_items(*, products(nombre_producto, codigo_referencia, imagen_url), colors(nombre_color), sizes(codigo_talla))')
+          .eq('store_id', selectedStore.id)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        allSales.push(...data);
+        if (data.length < pageSize) break;
+        offset += pageSize;
+      }
+      setSalesLogs(allSales);
     } catch (e) {
       console.error(e);
     }
@@ -1752,11 +1763,15 @@ export default function POSPage() {
 
         // 3. Check if user profile is listed as store responsable
         if (!assignedId) {
-          const uName = (profile?.full_name || '').toLowerCase();
-          const uEmail = (user?.email || '').toLowerCase();
+          const uName = (profile?.full_name || '').trim().toLowerCase();
+          const uEmail = (user?.email || '').trim().toLowerCase();
           const respStore = stores.find(s => {
-            const resp = (s.responsable || '').toLowerCase();
-            return resp && (resp.includes(uName) || (uName && uName.includes(resp)) || resp.includes(uEmail));
+            const resp = (s.responsable || '').trim().toLowerCase();
+            if (!resp) return false;
+            return (
+              (uName.length > 0 && (resp.includes(uName) || uName.includes(resp))) ||
+              (uEmail.length > 0 && resp.includes(uEmail))
+            );
           });
           if (respStore) {
             assignedId = respStore.id;
@@ -1839,9 +1854,23 @@ export default function POSPage() {
       let pliData: any[] = [];
       try {
         const { data: lists } = await supabase.from('pos_price_lists').select('*').eq('activo', true);
-        const { data: items } = await supabase.from('pos_price_list_items').select('*');
+        const allItems: any[] = [];
+        const pliPageSize = 1000;
+        let pliOffset = 0;
+        while (true) {
+          const { data: itemsPage, error: pliErr } = await supabase
+            .from('pos_price_list_items')
+            .select('*')
+            .order('id')
+            .range(pliOffset, pliOffset + pliPageSize - 1);
+          if (pliErr) throw pliErr;
+          if (!itemsPage || itemsPage.length === 0) break;
+          allItems.push(...itemsPage);
+          if (itemsPage.length < pliPageSize) break;
+          pliOffset += pliPageSize;
+        }
         plData = lists || [];
-        pliData = items || [];
+        pliData = allItems;
       } catch (e) {
         console.warn("Price list tables might not exist yet.");
       }
@@ -2873,14 +2902,24 @@ export default function POSPage() {
     // Regla 4: Precios / Descuentos específicos por Categoría (Referencia Premium)
     const specialCat = customItems.find(item => {
       if (item.price_list_id !== priceListId) return false;
-      const catKey = (item.categoria || '').toLowerCase();
-      return catKey === prodCategory.toLowerCase() ||
+      const hasVal = (item.valor_descuento !== null && item.valor_descuento !== undefined && Number(item.valor_descuento) > 0) || Number(item.precio) > 0;
+      if (!hasVal) return false;
+      const catKey = (item.categoria || '').trim().toLowerCase();
+      if (!catKey) return false;
+      return catKey === prodCategory.trim().toLowerCase() ||
              prodName.includes(catKey) ||
-             (product.categories?.categoria && product.categories.categoria.toLowerCase() === catKey);
+             (product.categories?.categoria && product.categories.categoria.trim().toLowerCase() === catKey);
     });
 
-    if (specialCat && specialCat.valor_descuento !== null && specialCat.valor_descuento !== undefined && Number(specialCat.valor_descuento) > 0) {
-      const discountVal = Number(specialCat.valor_descuento);
+    const specialCatVal =
+      specialCat && specialCat.valor_descuento !== null && specialCat.valor_descuento !== undefined && Number(specialCat.valor_descuento) > 0
+        ? Number(specialCat.valor_descuento)
+        : specialCat && Number(specialCat.precio) > 0
+          ? Number(specialCat.precio)
+          : 0;
+
+    if (specialCat && specialCatVal > 0) {
+      const discountVal = specialCatVal;
       if (specialCat.tipo_descuento === 'precio_fijo') {
         return Math.max(0, discountVal);
       } else if (specialCat.tipo_descuento === 'porcentaje') {

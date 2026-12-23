@@ -1,9 +1,10 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { applyTheme } from '@/components/ThemeProvider';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import MastersPage from '../masters/page';
 import WarehouseLineageModule from '@/components/inventory/WarehouseLineageModule';
 import { 
@@ -40,6 +41,7 @@ import {
 } from 'lucide-react';
 
 export default function SettingsPage() {
+  const breiner2 = useBrainer2();
   const [activeTab, setActiveTab] = useState('roles');
   const { refreshConfig, profile } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -66,7 +68,7 @@ export default function SettingsPage() {
   };
 
   const handleDeleteUser = async (userId: string, userName: string) => {
-    if (!confirm(`Â¿EstÃ¡s seguro de que deseas eliminar al usuario "${userName}"? Esta acciÃ³n no se puede deshacer.`)) return;
+    if (!confirm(`Â¿Estás seguro de que deseas eliminar al usuario "${userName}"? Esta acción no se puede deshacer.`)) return;
     try {
       const res = await fetch('/api/users/delete', {
         method: 'DELETE',
@@ -88,6 +90,30 @@ export default function SettingsPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [permissions, setPermissions] = useState<any[]>([]);
   const [companyParams, setCompanyParams] = useState<any[]>([]);
+  const [qualityIconButtons, setQualityIconButtons] = useState(false);
+  const [qualityModernView, setQualityModernView] = useState(false);
+  const [menuConfig, setMenuConfig] = useState({
+    topOffset: 24,
+    panelColor: '#480c42',
+    panelOpacity: 0.56,
+    imgBrightness: 1.38,
+    logoSize: 78,
+    logoBrightness: 1.35,
+    logoHue: 0,
+    logoTitle: 'Brainer',
+    logoTag: 'ERP',
+    logoSubtitle: 'Moda · Producción · Retail'
+  });
+  const [bannerConfig, setBannerConfig] = useState({
+    bannerBrightness: 1.52,
+    bannerHue: 0,
+    bannerTint: '#2a0416'
+  });
+  const [gridConfig, setGridConfig] = useState({
+    color: '#B70B50',
+    size: 13,
+    font: 'inherit'
+  });
   const [workshopsList, setWorkshopsList] = useState<any[]>([]);
 
   // Modal states
@@ -266,6 +292,22 @@ export default function SettingsPage() {
         if (data && data.length > 0) {
           setCompanyParams(data);
           const printConf = data.find((p: any) => p.name === 'print_sticker_config');
+          const qIconsConf = data.find((p: any) => p.name === 'quality_icon_buttons');
+          if (qIconsConf) setQualityIconButtons(qIconsConf.value === 'true');
+          const qModernConf = data.find((p: any) => p.name === 'quality_modern_view');
+          if (qModernConf) setQualityModernView(qModernConf.value === 'true');
+          const mConf = data.find((p: any) => p.name === 'brainer2_menu_config');
+          if (mConf?.value) {
+            try { setMenuConfig(prev => ({ ...prev, ...JSON.parse(mConf.value) })); } catch (e) {}
+          }
+          const bConf = data.find((p: any) => p.name === 'brainer2_banner_config');
+          if (bConf?.value) {
+            try { setBannerConfig(prev => ({ ...prev, ...JSON.parse(bConf.value) })); } catch (e) {}
+          }
+          const gConf = data.find((p: any) => p.name === 'brainer2_grid_config');
+          if (gConf?.value) {
+            try { setGridConfig(prev => ({ ...prev, ...JSON.parse(gConf.value) })); } catch (e) {}
+          }
           if (printConf && printConf.value) {
             try {
               setStickerConfig(prev => ({ ...prev, ...JSON.parse(printConf.value) }));
@@ -363,7 +405,7 @@ export default function SettingsPage() {
   };
 
   const handleDeleteRole = async (id: string) => {
-    if (!confirm('Â¿Seguro que deseas eliminar este rol? Se perderÃ¡n todos sus permisos asignados.')) return;
+    if (!confirm('Â¿Seguro que deseas eliminar este rol? Se perderán todos sus permisos asignados.')) return;
     try {
       const { error } = await supabase.from('roles').delete().eq('id', id);
       if (error) throw error;
@@ -378,7 +420,7 @@ export default function SettingsPage() {
     setSaving(true);
     const formData = new FormData(e.target as HTMLFormElement);
     
-    // Colectar checkboxes de ediciÃ³n
+    // Colectar checkboxes de edición
     const editCheckboxes = document.getElementsByName('edit_workshop_ids_check');
     const selectedEditWorkshopIds: string[] = [];
     editCheckboxes.forEach((cb: any) => {
@@ -449,7 +491,7 @@ export default function SettingsPage() {
     const full_name = formData.get('full_name') as string;
     const role_id = formData.get('role_id') as string;
 
-    // Colectar checkboxes de creaciÃ³n
+    // Colectar checkboxes de creación
     const createCheckboxes = document.getElementsByName('workshop_ids_check');
     const selectedCreateWorkshopIds: string[] = [];
     createCheckboxes.forEach((cb: any) => {
@@ -461,7 +503,7 @@ export default function SettingsPage() {
     const cleanWorkshopId = workshop_id_val && workshop_id_val !== '' ? workshop_id_val : null;
 
     if (password.length < 6) {
-      alert('La contraseÃ±a debe tener al menos 6 caracteres.');
+      alert('La contraseña debe tener al menos 6 caracteres.');
       setSaving(false);
       return;
     }
@@ -603,17 +645,25 @@ export default function SettingsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1>ConfiguraciÃ³n del Sistema</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Administra roles, accesos y usuarios.</p>
-        </div>
-        {message && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#16a34a', fontWeight: '500', backgroundColor: '#f0fdf4', padding: '0.5rem 1rem', borderRadius: '999px', border: '1px solid #bbf7d0' }}>
-            <CheckCircle2 size={18} /> {message}
+      {breiner2 ? (
+        <BrainerHeroBanner
+          title="Configuración del Sistema"
+          subtitle="Administra roles, accesos, usuarios y apariencia de la plataforma"
+          icon={<SettingsIcon size={28} />}
+        />
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h1>Configuración del Sistema</h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Administra roles, accesos y usuarios.</p>
           </div>
-        )}
-      </div>
+          {message && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#16a34a', fontWeight: '500', backgroundColor: '#f0fdf4', padding: '0.5rem 1rem', borderRadius: '999px', border: '1px solid #bbf7d0' }}>
+              <CheckCircle2 size={18} /> {message}
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: '1.5rem' }}>
         {/* Navigation */}
@@ -674,7 +724,7 @@ export default function SettingsPage() {
               {activeTab === 'roles' && (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                    <h3>DefiniciÃ³n de Roles</h3>
+                    <h3>Definición de Roles</h3>
                     <button className="btn btn-primary" onClick={() => { setEditingRole(null); setSelectedPermissions([]); setShowRoleModal(true); }}>
                       <Plus size={18} /> Crear Nuevo Rol
                     </button>
@@ -691,14 +741,14 @@ export default function SettingsPage() {
                         </div>
                         <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '1.5rem', minHeight: '3em' }}>{role.description}</p>
                         <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-                          <p style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', marginBottom: '0.75rem', color: 'var(--text-muted)' }}>Accesos a MÃ³dulos:</p>
+                          <p style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', marginBottom: '0.75rem', color: 'var(--text-muted)' }}>Accesos a Módulos:</p>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
                             {permissions.map(perm => {
                               const hasAccess = role.permissions?.includes(perm.id);
                               return (
                                 <div key={perm.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', color: hasAccess ? 'var(--text)' : 'var(--text-muted)', opacity: hasAccess ? 1 : 0.6 }}>
                                   {hasAccess ? <CheckCircle2 size={14} color="#10b981" /> : <X size={14} color="#ef4444" />}
-                                  {perm.name.replace('Acceso a ', '').replace('GestiÃ³n de ', '')}
+                                  {perm.name.replace('Acceso a ', '').replace('Gestión de ', '')}
                                 </div>
                               );
                             })}
@@ -713,7 +763,7 @@ export default function SettingsPage() {
               {activeTab === 'users' && (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                    <h3>GestiÃ³n de Usuarios</h3>
+                    <h3>Gestión de Usuarios</h3>
                     <button className="btn btn-primary" onClick={() => setShowCreateUserModal(true)}><Plus size={18} /> Nuevo Usuario</button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -1981,6 +2031,477 @@ export default function SettingsPage() {
               )}
 
               {activeTab === 'company' && (
+                <div style={{ marginBottom: '1.25rem', padding: '1rem 1.25rem', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontWeight: '800', fontSize: '0.9rem', color: '#0f172a' }}>Botones solo con íconos en Calidad</div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b' }}>Muestra únicamente íconos compactos en lugar de texto en las acciones del módulo de Calidad.</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const next = !qualityIconButtons;
+                      setQualityIconButtons(next);
+                      await supabase.from('company_params').upsert({ name: 'quality_icon_buttons', value: next ? 'true' : 'false' }, { onConflict: 'name' });
+                    }}
+                    style={{
+                      padding: '0.45rem 1rem',
+                      borderRadius: '999px',
+                      border: 'none',
+                      fontWeight: '800',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                      backgroundColor: qualityIconButtons ? '#059669' : '#cbd5e1',
+                      color: qualityIconButtons ? 'white' : '#334155'
+                    }}
+                  >
+                    {qualityIconButtons ? 'Activado (Solo Íconos)' : 'Desactivado (Con Texto)'}
+                  </button>
+                </div>
+              )}
+              {activeTab === 'company' && (
+                <div style={{ marginBottom: '1.25rem', padding: '1rem 1.25rem', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontWeight: '800', fontSize: '0.92rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      Plataforma Breiner 2.0
+                      <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '999px', backgroundColor: '#fdf2f4', color: '#74082a', border: '1px solid #fbcfe8', fontWeight: '800' }}>NUEVA VERSIÓN</span>
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b' }}>Activa el nuevo diseño ejecutivo en todos los módulos (Dashboard, Calidad, tarjetas pastel, gráficas dinámicas y tablas rápidas). Al desactivar, vuelve a la vista clásica.</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const next = !qualityModernView;
+                      setQualityModernView(next);
+                      await supabase.from('company_params').upsert({ name: 'quality_modern_view', value: next ? 'true' : 'false' }, { onConflict: 'name' });
+                      window.dispatchEvent(new CustomEvent('quality-modern-view-changed', { detail: next }));
+                    }}
+                    style={{
+                      padding: '0.45rem 1rem',
+                      borderRadius: '999px',
+                      border: 'none',
+                      fontWeight: '800',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                      backgroundColor: qualityModernView ? '#80082E' : '#cbd5e1',
+                      color: qualityModernView ? 'white' : '#334155'
+                    }}
+                  >
+                    {qualityModernView ? 'Breiner 2.0 Activado' : 'Vista Clásica'}
+                  </button>
+                </div>
+              )}
+              {activeTab === 'company' && (
+                <div style={{ marginBottom: '1.25rem', padding: '1.15rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div>
+                      <div style={{ fontWeight: '800', fontSize: '0.92rem', color: '#0f172a' }}>Personalización del Menú (Brainer 2.0)</div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748b' }}>Ajusta la posición vertical, el color, la transparencia y el brillo del menú lateral en vivo.</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const def = { topOffset: 24, panelColor: '#480c42', panelOpacity: 0.56, imgBrightness: 1.38, logoSize: 78, logoBrightness: 1.35, logoHue: 0, logoTitle: 'Brainer', logoTag: 'ERP', logoSubtitle: 'Moda · Producción · Retail' };
+                          setMenuConfig(def);
+                          await supabase.from('company_params').upsert({ name: 'brainer2_menu_config', value: JSON.stringify(def) }, { onConflict: 'name' });
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: def }));
+                        }}
+                        style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#334155', fontSize: '0.76rem', fontWeight: '700', cursor: 'pointer' }}
+                      >
+                        Restablecer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.from('company_params').upsert({ name: 'brainer2_menu_config', value: JSON.stringify(menuConfig) }, { onConflict: 'name' });
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: menuConfig }));
+                          alert('✓ Configuración del menú guardada.');
+                        }}
+                        style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', backgroundColor: '#74082a', color: 'white', fontSize: '0.76rem', fontWeight: '800', cursor: 'pointer' }}
+                      >
+                        Guardar Menú
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Bajar Menú: {menuConfig.topOffset}px
+                      </label>
+                      <input
+                        type="range" min={0} max={120} step={4}
+                        value={menuConfig.topOffset}
+                        onChange={e => {
+                          const next = { ...menuConfig, topOffset: Number(e.target.value) };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Color del Panel
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <input
+                          type="color"
+                          value={menuConfig.panelColor}
+                          onChange={e => {
+                            const next = { ...menuConfig, panelColor: e.target.value };
+                            setMenuConfig(next);
+                            window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                          }}
+                          style={{ width: '36px', height: '30px', border: 'none', cursor: 'pointer', backgroundColor: 'transparent' }}
+                        />
+                        {['#480c42', '#1e1b4b', '#18181b', '#5e0622'].map(c => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => {
+                              const next = { ...menuConfig, panelColor: c };
+                              setMenuConfig(next);
+                              window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                            }}
+                            style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: c, border: menuConfig.panelColor === c ? '2px solid #0f172a' : '1px solid #cbd5e1', cursor: 'pointer' }}
+                            title={c}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Opacidad Panel: {Math.round(menuConfig.panelOpacity * 100)}%
+                      </label>
+                      <input
+                        type="range" min={0.2} max={0.95} step={0.05}
+                        value={menuConfig.panelOpacity}
+                        onChange={e => {
+                          const next = { ...menuConfig, panelOpacity: Number(e.target.value) };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Brillo Imagen: {Math.round(menuConfig.imgBrightness * 100)}%
+                      </label>
+                      <input
+                        type="range" min={0.9} max={1.7} step={0.05}
+                        value={menuConfig.imgBrightness}
+                        onChange={e => {
+                          const next = { ...menuConfig, imgBrightness: Number(e.target.value) };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Tamaño Logo: {menuConfig.logoSize}px
+                      </label>
+                      <input
+                        type="range" min={44} max={130} step={2}
+                        value={menuConfig.logoSize}
+                        onChange={e => {
+                          const next = { ...menuConfig, logoSize: Number(e.target.value) };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Brillo Logo: {Math.round(menuConfig.logoBrightness * 100)}%
+                      </label>
+                      <input
+                        type="range" min={0.8} max={2.2} step={0.05}
+                        value={menuConfig.logoBrightness}
+                        onChange={e => {
+                          const next = { ...menuConfig, logoBrightness: Number(e.target.value) };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Color / Tono Logo: {menuConfig.logoHue}°
+                      </label>
+                      <input
+                        type="range" min={-180} max={180} step={5}
+                        value={menuConfig.logoHue}
+                        onChange={e => {
+                          const next = { ...menuConfig, logoHue: Number(e.target.value) };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Título Principal del Logo
+                      </label>
+                      <input
+                        type="text"
+                        value={menuConfig.logoTitle}
+                        onChange={e => {
+                          const next = { ...menuConfig, logoTitle: e.target.value };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        placeholder="Brainer"
+                        style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Etiqueta del Logo
+                      </label>
+                      <input
+                        type="text"
+                        value={menuConfig.logoTag}
+                        onChange={e => {
+                          const next = { ...menuConfig, logoTag: e.target.value };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        placeholder="ERP"
+                        style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Subtítulo del Logo
+                      </label>
+                      <input
+                        type="text"
+                        value={menuConfig.logoSubtitle}
+                        onChange={e => {
+                          const next = { ...menuConfig, logoSubtitle: e.target.value };
+                          setMenuConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-menu-config-changed', { detail: next }));
+                        }}
+                        placeholder="Moda · Producción · Retail"
+                        style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+              {activeTab === 'company' && (
+                <div style={{ marginBottom: '1.25rem', padding: '1.15rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div>
+                      <div style={{ fontWeight: '800', fontSize: '0.92rem', color: '#0f172a' }}>Personalización de Tela y Encabezados (Brainer 2.0)</div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748b' }}>Ajusta el color, tono y brillo de la imagen de tela en el encabezado de todos los módulos.</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const def = { bannerBrightness: 1.52, bannerHue: 0, bannerTint: '#2a0416' };
+                          setBannerConfig(def);
+                          const { error } = await supabase.from('company_params').upsert({ name: 'brainer2_banner_config', value: JSON.stringify(def) }, { onConflict: 'name' });
+                          if (error) {
+                            alert('Error al restablecer en base de datos: ' + error.message);
+                            return;
+                          }
+                          window.dispatchEvent(new CustomEvent('brainer2-banner-config-changed', { detail: def }));
+                        }}
+                        style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#334155', fontSize: '0.76rem', fontWeight: '700', cursor: 'pointer' }}
+                      >
+                        Restablecer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const { error } = await supabase.from('company_params').upsert({ name: 'brainer2_banner_config', value: JSON.stringify(bannerConfig) }, { onConflict: 'name' });
+                          if (error) {
+                            alert('Error al guardar en base de datos: ' + error.message);
+                            return;
+                          }
+                          window.dispatchEvent(new CustomEvent('brainer2-banner-config-changed', { detail: bannerConfig }));
+                          alert('✓ Configuración de tela guardada en base de datos.');
+                        }}
+                        style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', backgroundColor: '#74082a', color: 'white', fontSize: '0.76rem', fontWeight: '800', cursor: 'pointer' }}
+                      >
+                        Guardar Tela
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Brillo de Tela: {Math.round(bannerConfig.bannerBrightness * 100)}%
+                      </label>
+                      <input
+                        type="range" min={0.8} max={2.2} step={0.04}
+                        value={bannerConfig.bannerBrightness}
+                        onChange={e => {
+                          const next = { ...bannerConfig, bannerBrightness: Number(e.target.value) };
+                          setBannerConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-banner-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Tono / Color de Tela: {bannerConfig.bannerHue}°
+                      </label>
+                      <input
+                        type="range" min={-180} max={180} step={5}
+                        value={bannerConfig.bannerHue}
+                        onChange={e => {
+                          const next = { ...bannerConfig, bannerHue: Number(e.target.value) };
+                          setBannerConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-banner-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Color de Fondo / Tinte
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <input
+                          type="color"
+                          value={bannerConfig.bannerTint}
+                          onChange={e => {
+                            const next = { ...bannerConfig, bannerTint: e.target.value };
+                            setBannerConfig(next);
+                            window.dispatchEvent(new CustomEvent('brainer2-banner-config-changed', { detail: next }));
+                          }}
+                          style={{ width: '36px', height: '30px', border: 'none', cursor: 'pointer', backgroundColor: 'transparent' }}
+                        />
+                        {['#2a0416', '#1e1b4b', '#064e3b', '#451a03', '#18181b'].map(c => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => {
+                              const next = { ...bannerConfig, bannerTint: c };
+                              setBannerConfig(next);
+                              window.dispatchEvent(new CustomEvent('brainer2-banner-config-changed', { detail: next }));
+                            }}
+                            style={{ width: '22px', height: '22px', borderRadius: '6px', backgroundColor: c, border: bannerConfig.bannerTint === c ? '2px solid #db2777' : '1px solid #cbd5e1', cursor: 'pointer' }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {activeTab === 'company' && (
+                <div style={{ marginBottom: '1.25rem', padding: '1.15rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div>
+                      <div style={{ fontWeight: '800', fontSize: '0.92rem', color: '#0f172a' }}>Personalización de Primer Campo en Grillas (Tablas)</div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748b' }}>Configura el color, tamaño y fuente del primer campo (códigos/números) en todas las tablas de la plataforma.</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const def = { color: '#B70B50', size: 13, font: 'inherit' };
+                          setGridConfig(def);
+                          const { error } = await supabase.from('company_params').upsert({ name: 'brainer2_grid_config', value: JSON.stringify(def) }, { onConflict: 'name' });
+                          if (error) { alert('Error al restablecer: ' + error.message); return; }
+                          window.dispatchEvent(new CustomEvent('brainer2-grid-config-changed', { detail: def }));
+                        }}
+                        style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#334155', fontSize: '0.76rem', fontWeight: '700', cursor: 'pointer' }}
+                      >
+                        Restablecer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const { error } = await supabase.from('company_params').upsert({ name: 'brainer2_grid_config', value: JSON.stringify(gridConfig) }, { onConflict: 'name' });
+                          if (error) { alert('Error al guardar: ' + error.message); return; }
+                          window.dispatchEvent(new CustomEvent('brainer2-grid-config-changed', { detail: gridConfig }));
+                          alert('✓ Configuración de grillas guardada en base de datos.');
+                        }}
+                        style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', backgroundColor: '#74082a', color: 'white', fontSize: '0.76rem', fontWeight: '800', cursor: 'pointer' }}
+                      >
+                        Guardar Grillas
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Color del Primer Campo
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <input
+                          type="color"
+                          value={gridConfig.color}
+                          onChange={e => {
+                            const next = { ...gridConfig, color: e.target.value };
+                            setGridConfig(next);
+                            window.dispatchEvent(new CustomEvent('brainer2-grid-config-changed', { detail: next }));
+                          }}
+                          style={{ width: '36px', height: '30px', border: 'none', cursor: 'pointer', backgroundColor: 'transparent' }}
+                        />
+                        {['#B70B50', '#80082E', '#0f172a', '#2563eb', '#059669'].map(c => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => {
+                              const next = { ...gridConfig, color: c };
+                              setGridConfig(next);
+                              window.dispatchEvent(new CustomEvent('brainer2-grid-config-changed', { detail: next }));
+                            }}
+                            style={{ width: '22px', height: '22px', borderRadius: '6px', backgroundColor: c, border: gridConfig.color === c ? '2px solid #db2777' : '1px solid #cbd5e1', cursor: 'pointer' }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Tamaño de Fuente: {gridConfig.size}px
+                      </label>
+                      <input
+                        type="range" min={11} max={20} step={1}
+                        value={gridConfig.size}
+                        onChange={e => {
+                          const next = { ...gridConfig, size: Number(e.target.value) };
+                          setGridConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-grid-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                        Tipo de Fuente
+                      </label>
+                      <select
+                        value={gridConfig.font}
+                        onChange={e => {
+                          const next = { ...gridConfig, font: e.target.value };
+                          setGridConfig(next);
+                          window.dispatchEvent(new CustomEvent('brainer2-grid-config-changed', { detail: next }));
+                        }}
+                        style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem', backgroundColor: 'white' }}
+                      >
+                        <option value="inherit">Predeterminada</option>
+                        <option value="'Inter', system-ui, sans-serif">Inter / Moderna</option>
+                        <option value="ui-monospace, SFMono-Regular, Menlo, monospace">Monospace (Código)</option>
+                        <option value="Georgia, serif">Serif Editorial</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {activeTab === 'company' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <h3>Branding e Identidad</h3>
@@ -2032,18 +2553,18 @@ export default function SettingsPage() {
                             onTouchEnd={(e: any) => handleUpdateParam('logo_width', e.target.value)}
                           />
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.3rem' }}>
-                            <span style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>PequeÃ±o</span>
+                            <span style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>Pequeño</span>
                             <span style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>Grande</span>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* ConfiguraciÃ³n de Barra Superior y SesiÃ³n */}
+                    {/* Configuración de Barra Superior y Sesión */}
                     <div className="card" style={{ padding: '1.5rem', backgroundColor: '#f8fafc', gridColumn: 'span 2' }}>
-                      <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><SettingsIcon size={18} /> ConfiguraciÃ³n de Barra Superior y SesiÃ³n</h4>
+                      <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><SettingsIcon size={18} /> Configuración de Barra Superior y Sesión</h4>
                       <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                        Configura quÃ© iconos aparecen en la cabecera y el tamaÃ±o de visualizaciÃ³n de la sesiÃ³n del usuario (taller/ERP).
+                        Configura qué iconos aparecen en la cabecera y el tamaño de visualización de la sesión del usuario (taller/ERP).
                       </p>
                       
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem' }}>
@@ -2081,7 +2602,7 @@ export default function SettingsPage() {
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.5rem' }}>Escala del Bloque de SesiÃ³n</label>
+                          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.5rem' }}>Escala del Bloque de Sesión</label>
                           <select
                             value={companyParams.find(p => p.name === 'nav_avatar_size')?.value || 'normal'}
                             onChange={(e) => handleUpdateParam('nav_avatar_size', e.target.value)}
@@ -2091,7 +2612,7 @@ export default function SettingsPage() {
                             <option value="normal">Normal (40px, circular)</option>
                             <option value="large">Grande (55px, circular)</option>
                             <option value="xlarge">Muy Grande (70px, circular)</option>
-                            <option value="xxlarge">SÃºper Grande (85px, circular)</option>
+                            <option value="xxlarge">Súper Grande (85px, circular)</option>
                           </select>
                         </div>
 
@@ -2103,7 +2624,7 @@ export default function SettingsPage() {
                             className="select"
                             style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.8rem', fontWeight: '700' }}
                           >
-                            <option value="small">PequeÃ±o (32px)</option>
+                            <option value="small">Pequeño (32px)</option>
                             <option value="normal">Mediano (46px)</option>
                             <option value="large">Grande (64px)</option>
                             <option value="xlarge">Muy Grande (80px)</option>
@@ -2116,7 +2637,7 @@ export default function SettingsPage() {
                     <div className="card" style={{ padding: '1.5rem', backgroundColor: '#f8fafc', gridColumn: 'span 2' }}>
                       <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><UserIcon size={18} /> Mi Perfil y Datos Personales</h4>
                       <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                        Actualiza tu avatar personal, nombre de visualizaciÃ³n y contraseÃ±a directamente desde aquÃ­.
+                        Actualiza tu avatar personal, nombre de visualización y contraseña directamente desde aquí.
                       </p>
                       
                       <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap' }}>
@@ -2170,7 +2691,7 @@ export default function SettingsPage() {
                                   })
                                 });
                                 if (!res.ok) throw new Error('Error al actualizar avatar');
-                                alert('Avatar actualizado correctamente. Recargando pÃ¡gina...');
+                                alert('Avatar actualizado correctamente. Recargando página...');
                                 window.location.reload();
                               } catch(err: any) {
                                 alert(err.message);
@@ -2199,7 +2720,7 @@ export default function SettingsPage() {
                           </div>
                           
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Nueva ContraseÃ±a (Dejar vacÃ­o para conservar)</label>
+                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Nueva Contraseña (Dejar vacío para conservar)</label>
                             <input 
                               type="password" 
                               className="input" 
@@ -2236,7 +2757,7 @@ export default function SettingsPage() {
                                   })
                                 });
                                 if (!res.ok) throw new Error('Error al actualizar perfil');
-                                alert('Perfil actualizado correctamente. Recargando pÃ¡gina...');
+                                alert('Perfil actualizado correctamente. Recargando página...');
                                 window.location.reload();
                               } catch(err: any) {
                                 alert(err.message);
@@ -2251,7 +2772,7 @@ export default function SettingsPage() {
 
                     {/* Mobile App Image Config */}
                     <div className="card" style={{ padding: '1.5rem', backgroundColor: '#f8fafc' }}>
-                      <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Maximize size={18} /> Imagen App MÃ³vil (Sidebar)</h4>
+                      <h4 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Maximize size={18} /> Imagen App Móvil (Sidebar)</h4>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                         <div style={{ 
                           height: '120px', 
@@ -2309,22 +2830,22 @@ export default function SettingsPage() {
                         <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => document.getElementById('mobile-app-upload')?.click()}>
                           <Upload size={16} /> Cambiar Imagen App
                         </button>
-                        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Esta imagen se mostrarÃ¡ en la tarjeta de promociÃ³n de la app mÃ³vil en el menÃº lateral.</p>
+                        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Esta imagen se mostrará en la tarjeta de promoción de la app móvil en el menú lateral.</p>
                       </div>
                     </div>
                   </div>
 
-                  {/* â”€â”€ PersonalizaciÃ³n de TÃ­tulo de Inicio de SesiÃ³n (Login) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+                  {/* â”€â”€ Personalización de Título de Inicio de Sesión (Login) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                   <div className="card" style={{ padding: '1.5rem', border: '1px solid var(--border)', backgroundColor: '#f8fafc' }}>
                     <h4 style={{ marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Building2 size={18} /> TÃ­tulo de Login (Identidad de Empresa)
+                      <Building2 size={18} /> Título de Login (Identidad de Empresa)
                     </h4>
                     <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                      Personaliza el texto, color, tipografÃ­a, tamaÃ±o e Ã­cono que aparece en la pantalla de inicio de sesiÃ³n abajo del logo principal.
+                      Personaliza el texto, color, tipografía, tamaño e ícono que aparece en la pantalla de inicio de sesión abajo del logo principal.
                     </p>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Texto del TÃ­tulo</label>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Texto del Título</label>
                         <input 
                           type="text" 
                           className="input"
@@ -2397,7 +2918,7 @@ export default function SettingsPage() {
                           }}
                         >
                           <option value="Outfit">Outfit (Moderna)</option>
-                          <option value="Inter">Inter (ClÃ¡sica)</option>
+                          <option value="Inter">Inter (Clásica)</option>
                           <option value="Roboto">Roboto (Limpia)</option>
                           <option value="Montserrat">Montserrat (Elegante)</option>
                           <option value="Playfair Display">Playfair Display (Serif Elegante)</option>
@@ -2431,7 +2952,7 @@ export default function SettingsPage() {
                       </div>
 
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>TamaÃ±o de Letra</label>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Tamaño de Letra</label>
                         <select
                           className="select"
                           style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.85rem', backgroundColor: 'white' }}
@@ -2446,16 +2967,16 @@ export default function SettingsPage() {
                             handleUpdateParam('login_title_size', val);
                           }}
                         >
-                          <option value="1.25rem">PequeÃ±o (1.25rem)</option>
+                          <option value="1.25rem">Pequeño (1.25rem)</option>
                           <option value="1.5rem">Mediano (1.5rem)</option>
-                          <option value="1.75rem">EstÃ¡ndar (1.75rem)</option>
+                          <option value="1.75rem">Estándar (1.75rem)</option>
                           <option value="2.25rem">Grande (2.25rem)</option>
                           <option value="3rem">Gigante (3rem)</option>
                         </select>
                       </div>
 
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Ãcono del TÃ­tulo</label>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Ícono del Título</label>
                         <select
                           className="select"
                           style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.85rem', backgroundColor: 'white' }}
@@ -2483,7 +3004,7 @@ export default function SettingsPage() {
                       <div>
                         <p style={{ fontWeight: '700', fontSize: '0.8rem', margin: 0 }}>Mostrar mensaje de bienvenida</p>
                         <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
-                          Muestra u oculta el texto descriptivo debajo del tÃ­tulo en la pantalla de inicio de sesiÃ³n.
+                          Muestra u oculta el texto descriptivo debajo del título en la pantalla de inicio de sesión.
                         </p>
                       </div>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', userSelect: 'none' }}>
@@ -2527,7 +3048,7 @@ export default function SettingsPage() {
                       <Palette size={18} /> Color Principal del Sistema
                     </h4>
                     <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                      Define el color primario que se aplica en toda la plataforma: botones, barras laterales, Ã­conos y acentos.
+                      Define el color primario que se aplica en toda la plataforma: botones, barras laterales, íconos y acentos.
                     </p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
                       {/* Color Picker */}
@@ -2569,15 +3090,15 @@ export default function SettingsPage() {
 
                       {/* Palette presets */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <span style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Paletas RÃ¡pidas</span>
+                        <span style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Paletas Rápidas</span>
                         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                           {[
                             { color: '#104433', label: 'Verde Selva' },
                             { color: '#1e3a5f', label: 'Azul Marino' },
-                            { color: '#4f46e5', label: 'Ãndigo' },
+                            { color: '#4f46e5', label: 'Índigo' },
                             { color: '#7c3aed', label: 'Violeta' },
                             { color: '#b91c1c', label: 'Rojo' },
-                            { color: '#b45309', label: 'Ãmbar' },
+                            { color: '#b45309', label: 'Ámbar' },
                             { color: '#0e7490', label: 'Cian' },
                             { color: '#0f172a', label: 'Negro Slate' },
                           ].map(({ color, label }) => (
@@ -2614,17 +3135,17 @@ export default function SettingsPage() {
                     </div>
                   </div>
 
-                  {/* â”€â”€ TipografÃ­a y Dimensiones (ERP) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+                  {/* â”€â”€ Tipografía y Dimensiones (ERP) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                   <div className="card" style={{ padding: '1.5rem', border: '1px solid var(--border)', marginTop: '1.5rem' }}>
                     <h4 style={{ marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Palette size={18} /> TipografÃ­a y VisualizaciÃ³n ERP
+                      <Palette size={18} /> Tipografía y Visualización ERP
                     </h4>
                     <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                      Define la tipografÃ­a predeterminada y tamaÃ±o de los textos de la plataforma.
+                      Define la tipografía predeterminada y tamaño de los textos de la plataforma.
                     </p>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', flexWrap: 'wrap' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Familia TipogrÃ¡fica</label>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Familia Tipográfica</label>
                         <select
                           value={companyParams.find(p => p.name === 'theme_font_family')?.value || 'Outfit'}
                           onChange={e => {
@@ -2632,7 +3153,7 @@ export default function SettingsPage() {
                             setCompanyParams(prev => {
                               const exists = prev.some(p => p.name === 'theme_font_family');
                               if (exists) return prev.map(p => p.name === 'theme_font_family' ? { ...p, value: val } : p);
-                              return [...prev, { name: 'theme_font_family', value: val, description: 'TipografÃ­a del sistema' }];
+                              return [...prev, { name: 'theme_font_family', value: val, description: 'Tipografía del sistema' }];
                             });
                             document.documentElement.style.setProperty('--font-family', val);
                             handleUpdateParam('theme_font_family', val);
@@ -2640,14 +3161,14 @@ export default function SettingsPage() {
                           style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.85rem' }}
                         >
                           <option value="Outfit">Outfit (Moderna)</option>
-                          <option value="Inter">Inter (ClÃ¡sica)</option>
+                          <option value="Inter">Inter (Clásica)</option>
                           <option value="Roboto">Roboto (Limpia)</option>
                           <option value="Montserrat">Montserrat (Elegante)</option>
                         </select>
                       </div>
 
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>TamaÃ±o de Letra Base</label>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', marginBottom: '0.35rem' }}>Tamaño de Letra Base</label>
                         <select
                           value={companyParams.find(p => p.name === 'theme_font_size')?.value || '14px'}
                           onChange={e => {
@@ -2655,16 +3176,16 @@ export default function SettingsPage() {
                             setCompanyParams(prev => {
                               const exists = prev.some(p => p.name === 'theme_font_size');
                               if (exists) return prev.map(p => p.name === 'theme_font_size' ? { ...p, value: val } : p);
-                              return [...prev, { name: 'theme_font_size', value: val, description: 'TamaÃ±o de letra' }];
+                              return [...prev, { name: 'theme_font_size', value: val, description: 'Tamaño de letra' }];
                             });
                             document.documentElement.style.setProperty('--font-size', val);
                             handleUpdateParam('theme_font_size', val);
                           }}
                           style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.85rem' }}
                         >
-                          <option value="12px">PequeÃ±o (12px)</option>
-                          <option value="13px">Mediano-PequeÃ±o (13px)</option>
-                          <option value="14px">EstÃ¡ndar (14px)</option>
+                          <option value="12px">Pequeño (12px)</option>
+                          <option value="13px">Mediano-Pequeño (13px)</option>
+                          <option value="14px">Estándar (14px)</option>
                           <option value="15px">Grande (15px)</option>
                         </select>
                       </div>
@@ -2698,7 +3219,7 @@ export default function SettingsPage() {
                         >
                           <option value="0px">Sin Redondeo (Recto)</option>
                           <option value="6px">Suave (6px)</option>
-                          <option value="12px">EstÃ¡ndar (12px)</option>
+                          <option value="12px">Estándar (12px)</option>
                           <option value="16px">Boutique (16px)</option>
                           <option value="24px">Muy Redondeado (24px)</option>
                         </select>
@@ -2741,12 +3262,12 @@ export default function SettingsPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <h3>Variables Globales</h3>
-                    <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Configura los valores base para cÃ¡lculos de costos.</p>
+                    <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Configura los valores base para cálculos de costos.</p>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                     <div className="card" style={{ padding: '1.5rem', border: '1px solid var(--border)' }}>
-                      <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: '700', marginBottom: '0.75rem' }}>Salario MÃ­nimo Legal</label>
+                      <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: '700', marginBottom: '0.75rem' }}>Salario Mínimo Legal</label>
                       <div style={{ position: 'relative' }}>
                         <span style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', fontWeight: '700', color: 'var(--text-muted)' }}>$</span>
                         <input 
@@ -2761,7 +3282,7 @@ export default function SettingsPage() {
                           onBlur={(e) => handleUpdateParam('min_wage', e.target.value)}
                         />
                       </div>
-                      <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Utilizado para el cÃ¡lculo de carga prestacional y MOD.</p>
+                      <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Utilizado para el cálculo de carga prestacional y MOD.</p>
                     </div>
 
                     <div className="card" style={{ padding: '1.5rem', border: '1px solid var(--border)' }}>
@@ -2784,8 +3305,8 @@ export default function SettingsPage() {
                     </div>
 
                     <div className="card" style={{ padding: '1.5rem', border: '2px solid #a5b4fc', borderRadius: '12px', background: 'linear-gradient(135deg, #f5f3ff, #ede9fe)' }}>
-                       <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: '800', marginBottom: '0.5rem', color: '#4338ca' }}>ðŸ”¢ MÃ¡ximo de Marcaciones</label>
-                       <p style={{ fontSize: '0.72rem', color: '#6366f1', marginBottom: '0.75rem', fontWeight: '600' }}>Controla hasta quÃ© nÃºmero de marcaciÃ³n estarÃ¡n disponibles en la orden de corte (Marc. 0 â€¦ N).</p>
+                       <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: '800', marginBottom: '0.5rem', color: '#4338ca' }}>ðŸ”¢ Máximo de Marcaciones</label>
+                       <p style={{ fontSize: '0.72rem', color: '#6366f1', marginBottom: '0.75rem', fontWeight: '600' }}>Controla hasta qué número de marcación estarán disponibles en la orden de corte (Marc. 0 â€¦ N).</p>
                        <div style={{ position: 'relative' }}>
                          <input 
                            type="number" 
@@ -2799,13 +3320,13 @@ export default function SettingsPage() {
                              setCompanyParams(prev => {
                                const exists = prev.some(p => p.name === 'max_marcaciones');
                                if (exists) return prev.map(p => p.name === 'max_marcaciones' ? { ...p, value: val } : p);
-                               return [...prev, { name: 'max_marcaciones', value: val, description: 'MÃ¡ximo nÃºmero de marcaciÃ³n' }];
+                               return [...prev, { name: 'max_marcaciones', value: val, description: 'Máximo número de marcación' }];
                              });
                            }}
                            onBlur={(e) => handleUpdateParam('max_marcaciones', e.target.value)}
                          />
                        </div>
-                       <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Ej: Si colocas <strong>12</strong>, en la orden aparecerÃ¡n las marcaciones del 0 al 12.</p>
+                       <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Ej: Si colocas <strong>12</strong>, en la orden aparecerán las marcaciones del 0 al 12.</p>
                      </div>
 
                       <div className="card" style={{ padding: '1.5rem', border: '2px solid #a5b4fc', borderRadius: '12px', background: 'linear-gradient(135deg, #f5f3ff, #ede9fe)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -2832,13 +3353,13 @@ export default function SettingsPage() {
                             <option value="true">Activado (Permitir reversar)</option>
                           </select>
                         </div>
-                        <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Si se activa, los administradores tendrÃ¡n la opciÃ³n en el historial de notas.</p>
+                        <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Si se activa, los administradores tendrán la opción en el historial de notas.</p>
                       </div>
 
                       <div className="card" style={{ padding: '1.5rem', border: '2px solid #a5b4fc', borderRadius: '12px', background: 'linear-gradient(135deg, #f5f3ff, #ede9fe)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: '800', marginBottom: '0.5rem', color: '#4338ca' }}>ðŸ“„ Registros por PÃ¡gina (Listados)</label>
-                          <p style={{ fontSize: '0.72rem', color: '#6366f1', marginBottom: '0.75rem', fontWeight: '600' }}>Define cuÃ¡ntos registros mostrar por tanda en las tablas del POS y ERP.</p>
+                          <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: '800', marginBottom: '0.5rem', color: '#4338ca' }}>ðŸ“„ Registros por Página (Listados)</label>
+                          <p style={{ fontSize: '0.72rem', color: '#6366f1', marginBottom: '0.75rem', fontWeight: '600' }}>Define cuántos registros mostrar por tanda en las tablas del POS y ERP.</p>
                         </div>
                         <div style={{ position: 'relative' }}>
                           <input 
@@ -2853,7 +3374,7 @@ export default function SettingsPage() {
                               setCompanyParams(prev => {
                                 const exists = prev.some(p => p.name === 'pos_page_size');
                                 if (exists) return prev.map(p => p.name === 'pos_page_size' ? { ...p, value: val } : p);
-                                return [...prev, { name: 'pos_page_size', value: val, description: 'TamaÃ±o de paginaciÃ³n de listas (POS/ERP)' }];
+                                return [...prev, { name: 'pos_page_size', value: val, description: 'Tamaño de paginación de listas (POS/ERP)' }];
                               });
                             }}
                             onBlur={(e) => handleUpdateParam('pos_page_size', e.target.value)}
@@ -2982,14 +3503,14 @@ export default function SettingsPage() {
             <form onSubmit={handleSaveRole}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginBottom: '2.5rem' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <h4 style={{ borderBottom: '2px solid var(--primary-lighter)', paddingBottom: '0.5rem', marginBottom: '0.5rem' }}>InformaciÃ³n BÃ¡sica</h4>
+                  <h4 style={{ borderBottom: '2px solid var(--primary-lighter)', paddingBottom: '0.5rem', marginBottom: '0.5rem' }}>Información Básica</h4>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '700', marginBottom: '0.5rem' }}>Nombre del Rol</label>
-                    <input name="name" defaultValue={editingRole?.name} required className="input" style={{ width: '100%' }} placeholder="Ej: Jefe de ProducciÃ³n" />
+                    <input name="name" defaultValue={editingRole?.name} required className="input" style={{ width: '100%' }} placeholder="Ej: Jefe de Producción" />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '700', marginBottom: '0.5rem' }}>DescripciÃ³n</label>
-                    <textarea name="description" defaultValue={editingRole?.description} className="input" style={{ width: '100%', minHeight: '120px' }} placeholder="Â¿QuÃ© responsabilidades tiene este rol?" />
+                    <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '700', marginBottom: '0.5rem' }}>Descripción</label>
+                    <textarea name="description" defaultValue={editingRole?.description} className="input" style={{ width: '100%', minHeight: '120px' }} placeholder="Â¿Qué responsabilidades tiene este rol?" />
                   </div>
                 </div>
 
@@ -3033,7 +3554,7 @@ export default function SettingsPage() {
                           style={{ width: '18px', height: '18px', accentColor: 'var(--primary)', cursor: 'pointer' }}
                         />
                         <span style={{ fontSize: '0.8125rem', fontWeight: selectedPermissions.includes(perm.id) ? '700' : '500' }}>
-                          {perm.name.replace('Acceso a ', '').replace('GestiÃ³n de ', '')}
+                          {perm.name.replace('Acceso a ', '').replace('Gestión de ', '')}
                         </span>
                       </label>
                     ))}
@@ -3044,7 +3565,7 @@ export default function SettingsPage() {
               <div style={{ display: 'flex', gap: '1rem', borderTop: '1px solid var(--border)', paddingTop: '2rem' }}>
                 <button type="button" className="btn btn-secondary" style={{ flex: 1, padding: '1rem' }} onClick={() => setShowRoleModal(false)}>Cancelar</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1, padding: '1rem', justifyContent: 'center' }} disabled={saving}>
-                  {saving ? <Loader2 className="animate-spin" /> : 'Guardar ConfiguraciÃ³n'}
+                  {saving ? <Loader2 className="animate-spin" /> : 'Guardar Configuración'}
                 </button>
               </div>
             </form>
@@ -3100,7 +3621,7 @@ export default function SettingsPage() {
                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', marginBottom: '0.5rem' }}>NOMBRE COMPLETO</label>
                 <div style={{ position: 'relative' }}>
                   <UserIcon size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                  <input name="full_name" required placeholder="Ej. Ana PÃ©rez" style={{ width: '100%', padding: '0.875rem 1rem 0.875rem 3rem', borderRadius: '10px', border: '1.5px solid #e2e8f0', fontSize: '0.875rem', fontWeight: '500' }} />
+                  <input name="full_name" required placeholder="Ej. Ana Pérez" style={{ width: '100%', padding: '0.875rem 1rem 0.875rem 3rem', borderRadius: '10px', border: '1.5px solid #e2e8f0', fontSize: '0.875rem', fontWeight: '500' }} />
                 </div>
               </div>
 
@@ -3120,7 +3641,7 @@ export default function SettingsPage() {
                     name="password" 
                     type={showPassword ? 'text' : 'password'} 
                     required 
-                    placeholder="MÃ­nimo 6 caracteres" 
+                    placeholder="Mínimo 6 caracteres" 
                     minLength={6}
                     style={{ width: '100%', padding: '0.875rem 3rem 0.875rem 3rem', borderRadius: '10px', border: '1.5px solid #e2e8f0', fontSize: '0.875rem', fontWeight: '500' }} 
                   />
@@ -3164,7 +3685,7 @@ export default function SettingsPage() {
                     })}
                   </div>
                   <input type="hidden" name="workshop_id" id="create_workshop_ids_hidden" />
-                  <p style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.4rem' }}>Puedes seleccionar mÃ¡s de un taller satÃ©lite para que este usuario los gestione de forma consolidada.</p>
+                  <p style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.4rem' }}>Puedes seleccionar más de un taller satélite para que este usuario los gestione de forma consolidada.</p>
                 </div>
               )}
 
@@ -3271,7 +3792,7 @@ export default function SettingsPage() {
                     })}
                   </div>
                   <input type="hidden" name="workshop_id" id="edit_workshop_ids_hidden" />
-                  <p style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.4rem' }}>Puedes seleccionar mÃ¡s de un taller satÃ©lite para que este usuario los gestione de forma consolidada.</p>
+                  <p style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.4rem' }}>Puedes seleccionar más de un taller satélite para que este usuario los gestione de forma consolidada.</p>
                 </div>
               )}
 
@@ -3294,7 +3815,7 @@ export default function SettingsPage() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-                <p style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.5rem' }}>Escribe aquÃ­ solo si deseas cambiar la contraseÃ±a de este usuario.</p>
+                <p style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.5rem' }}>Escribe aquí solo si deseas cambiar la contraseña de este usuario.</p>
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>

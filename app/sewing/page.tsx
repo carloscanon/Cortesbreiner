@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { syncOrderMovements } from '@/lib/inventory-sync';
 import { useAuth } from '@/hooks/useAuth';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import {
   Truck, Factory, CheckCircle, Clock, Search,
   Loader2, Package, ArrowRight, ArrowLeft, Plus, X,
@@ -33,6 +34,7 @@ const fetchAll = async (queryFn: () => any) => {
 };
 
 export default function SewingPage() {
+  const breiner2 = useBrainer2();
   const { profile } = useAuth();
   const isAdmin = profile?.roles?.name?.toLowerCase() === 'administrador';
   const isSuperAdmin = profile?.roles?.name?.toLowerCase().includes('super') || isAdmin;
@@ -1638,6 +1640,34 @@ export default function SewingPage() {
 
       if (updateErr) throw updateErr;
 
+      // 1.5. Sincronizar ASSIGNMENTS_JSON en la orden padre para que prendas/tallas correspondan al nuevo taller
+      if (so.parent_order_id && so.product_id) {
+        const { data: parentOrd } = await supabase
+          .from('orders')
+          .select('id, observaciones')
+          .eq('id', so.parent_order_id)
+          .single();
+        if (parentOrd?.observaciones) {
+          const match = parentOrd.observaciones.match(/<!--ASSIGNMENTS_JSON:([\s\S]*?)-->/);
+          if (match) {
+            try {
+              const json = JSON.parse(match[1]);
+              if (json?.rowWorkshops) {
+                Object.keys(json.rowWorkshops).forEach(cellKey => {
+                  if (cellKey.startsWith(`${so.product_id}_`)) {
+                    json.rowWorkshops[cellKey] = reassignWorkshopId;
+                  }
+                });
+                const updatedObs = parentOrd.observaciones.replace(match[0], `<!--ASSIGNMENTS_JSON:${JSON.stringify(json)}-->`);
+                await supabase.from('orders').update({ observaciones: updatedObs }).eq('id', parentOrd.id);
+              }
+            } catch (parseErr) {
+              console.warn('No se pudo sincronizar ASSIGNMENTS_JSON al reasignar:', parseErr);
+            }
+          }
+        }
+      }
+
       // 2. Marcar la novedad del taller anterior como resuelta
       await supabase
         .from('novelties')
@@ -1838,9 +1868,8 @@ export default function SewingPage() {
     const parentCode = so.parent_order?.internal_code || '';
     const currentStatus = so.status || so.parent_order?.status || '';
 
-    // Si la orden o su orden padre está Anulada o es una orden secundaria (CMP-S-), no se muestra en la lista principal
+    // Si la orden o su orden padre está Anulada, no se muestra en la lista principal
     if (currentStatus === 'Anulada') return false;
-    if (parentCode.startsWith('CMP-S-')) return false;
 
     const consecutive = so.parent_order?.consecutive?.toString() || '';
     const client = so.parent_order?.client_name || '';
@@ -1898,38 +1927,68 @@ export default function SewingPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', paddingBottom: '4rem' }}>
       {/* ── Header ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Etapa de Producción
-          </span>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Truck size={24} />
-            </div>
-            Confección
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-            Gestión del flujo de órdenes cortadas hacia talleres satélite.
-          </p>
+      {breiner2 ? (
+        <BrainerHeroBanner
+          title="Confección"
+          subtitle="Gestión del flujo de órdenes cortadas hacia talleres satélite"
+          icon={<Truck size={28} />}
+        />
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div>
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Etapa de Producción
+            </span>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Truck size={24} />
+              </div>
+              Confección
+            </h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
+              Gestión del flujo de órdenes cortadas hacia talleres satélite.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ── KPI Row ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.25rem' }}>
         {[
-          { label: 'Listas para Confección', value: totalCortadasCount, color: '#f59e0b', icon: Scissors, desc: 'Cortadas pendientes de despacho' },
-          { label: 'En Taller', value: enConfeccion.length, color: '#80082E', icon: Factory, desc: 'Órdenes en proceso de costura' },
-          { label: 'Terminadas', value: terminadas.length, color: '#10b981', icon: CheckCircle, desc: 'Recibidas del taller' }
+          { label: 'Listas para Confección', value: totalCortadasCount, color: '#d97706', bg: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)', icon: Scissors, desc: 'Cortadas pendientes de despacho' },
+          { label: 'En Taller', value: enConfeccion.length, color: '#80082E', bg: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)', icon: Factory, desc: 'Órdenes en proceso de costura' },
+          { label: 'Terminadas', value: terminadas.length, color: '#059669', bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)', icon: CheckCircle, desc: 'Recibidas del taller' }
         ].map((k, i) => (
-          <div key={i} className="card" style={{ padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1.25rem', border: `1px solid ${k.color}25`, borderRadius: '16px' }}>
-            <div style={{ padding: '0.875rem', backgroundColor: `${k.color}15`, color: k.color, borderRadius: '14px', flexShrink: 0 }}>
-              <k.icon size={26} />
+          <div key={i} className="card" style={{
+            padding: '1.5rem 1.75rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1.35rem',
+            background: breiner2 ? k.bg : 'white',
+            border: breiner2 ? `2px solid ${k.color}55` : `1px solid ${k.color}25`,
+            borderRadius: '18px',
+            boxShadow: breiner2 ? `0 8px 22px -6px ${k.color}30` : 'var(--shadow-sm)',
+            position: 'relative',
+            overflow: 'hidden'
+          }}>
+            <div style={{
+              width: '60px',
+              height: '60px',
+              backgroundColor: breiner2 ? k.color : `${k.color}15`,
+              color: breiner2 ? 'white' : k.color,
+              borderRadius: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              boxShadow: breiner2 ? `0 8px 18px ${k.color}45` : 'none'
+            }}>
+              <k.icon size={30} />
             </div>
-            <div>
-              <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{k.label}</p>
-              <h3 style={{ fontSize: '2rem', fontWeight: '950', margin: '0.1rem 0', color: k.color }}>{k.value}</h3>
-              <p style={{ fontSize: '0.65rem', color: '#94a3b8' }}>{k.desc}</p>
+            <div style={{ flex: 1 }}>
+              <p style={{ fontSize: '0.74rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>{k.label}</p>
+              <h3 style={{ fontSize: '2.35rem', fontWeight: '950', margin: '0.15rem 0', color: k.color, lineHeight: 1.05 }}>{k.value}</h3>
+              <p style={{ fontSize: '0.72rem', fontWeight: '600', color: '#64748b', margin: 0 }}>{k.desc}</p>
             </div>
           </div>
         ))}
@@ -3363,8 +3422,13 @@ export default function SewingPage() {
                     const cellKey = `${targetProdId}_${sz}`;
                     const assignedWId = rowWorkshopsMap[cellKey] || printWorkshop.id;
 
-                    // Only include cells assigned to the selected workshop
-                    if (String(assignedWId) !== String(printWorkshop.id)) return;
+                    // Si ya filtramos por printSewingOrder.product_id, verificar si alguna celda coincide o usar fallback si el JSON histórico quedó con otro taller
+                    const hasAnyMatchForProd = Object.entries(rowWorkshopsMap).some(
+                      ([k, v]) => k.startsWith(`${targetProdId}_`) && String(v).toLowerCase() === String(printWorkshop.id).toLowerCase()
+                    );
+                    if (String(assignedWId).toLowerCase() !== String(printWorkshop.id).toLowerCase()) {
+                      if (!(printSewingOrder && printSewingOrder.product_id && !hasAnyMatchForProd)) return;
+                    }
 
                     let realQty = 0;
                     if (cs.quantity_produced !== undefined && cs.quantity_produced !== null) {

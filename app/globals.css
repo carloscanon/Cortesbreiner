@@ -384,3 +384,174 @@ body:has(.scanner-standalone-container) .app-container {
   background-color: #090d16 !important;
 }
 
+
+
+/* Global Modern ERP Theme (controlled by quality_modern_view switch) */
+.modern-erp-cards .main-content {
+  background-color: #f5f7fb !important;
+  color: #0f172a;
+}
+
+.modern-erp-cards .main-content h1 {
+  color: #0f172a;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.modern-erp-cards .main-content h2,
+.modern-erp-cards .main-content h3 {
+  color: #0f172a;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+/* Unificar TODAS las tarjetas (.card y tarjetas blancas inline fuera de modales) */
+.modern-erp-cards .main-content .card:not([style*="linear-gradient"]),
+.modern-erp-cards .main-content .stat-card:not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="background-color: white"][style*="border-radius"]:not([style*="position: fixed"]),
+.modern-erp-cards .main-content div[style*="background: white"][style*="border-radius"]:not([style*="position: fixed"]),
+.modern-erp-cards .main-content div[style*="background-color: #ffffff"][style*="border-radius"]:not([style*="position: fixed"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"]:not([style*="position: fixed"]) {
+  border-radius: 16px !important;
+  border-width: 1.5px !important;
+  border-style: solid !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05) !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease !important;
+}
+
+.modern-erp-cards .main-content .card:not([style*="linear-gradient"]):not([style*="border:"]),
+.modern-erp-cards .main-content .stat-card:not([style*="linear-gradient"]):not([style*="border:"]),
+.modern-erp-cards .main-content div[style*="background-color: white"][style*="border-radius"]:not([style*="position: fixed"]):not([style*="border:"]) {
+  border-color: #cbd5e1 !important;
+}
+
+.modern-erp-cards .main-content .card:hover,
+.modern-erp-cards .main-content .stat-card:hover {
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09) !important;
+}
+
+/* Paleta Pastel + Borde de Color + Onda Estadística para TODAS las tarjetas KPI de TODOS los módulos */
+.modern-erp-cards .main-content .dashboard-grid > .card:not(:has(table)):not(:has(input)):not(:has(form)):not(:has(.recharts-wrapper)),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:not(:has(table)):not(:has(input)):not(:has(form)):not(:has(.recharts-wrapper)),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"][style*="padding"]:not(:has(table)):not(:has(input)):not(:has(form)):not(:has(.recharts-wrapper)) {
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 16px !important;
+  border-width: 2px !important;
+  border-style: solid !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05) !important;
+}
+
+.modern-erp-cards .main-content .dashboard-grid > .card:nth-child(5n+1):not(:has(table)):not(:has(input)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:nth-child(5n+1):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"][style*="padding"]:nth-child(5n+1):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]) {
+  background: linear-gradient(135deg, #f4f8ff 0%, #e4efff 100%) !important;
+  border-color: #93c5fd !important;
+  color: #0f172a !important;
+}
+
+.modern-erp-cards .main-content .dashboard-grid > .card:nth-child(5n+2):not(:has(table)):not(:has(input)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:nth-child(5n+2):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"][style*="padding"]:nth-child(5n+2):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]) {
+  background: linear-gradient(135deg, #fffbf2 0%, #fef0d5 100%) !important;
+  border-color: #fbbf24 !important;
+  color: #0f172a !important;
+}
+
+.modern-erp-cards .main-content .dashboard-grid > .card:nth-child(5n+3):not(:has(table)):not(:has(input)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:nth-child(5n+3):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"][style*="padding"]:nth-child(5n+3):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]) {
+  background: linear-gradient(135deg, #fff5f6 0%, #ffe4e8 100%) !important;
+  border-color: #fda4af !important;
+  color: #0f172a !important;
+}
+
+.modern-erp-cards .main-content .dashboard-grid > .card:nth-child(5n+4):not(:has(table)):not(:has(input)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:nth-child(5n+4):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"][style*="padding"]:nth-child(5n+4):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]) {
+  background: linear-gradient(135deg, #f2fdf6 0%, #dcfce8 100%) !important;
+  border-color: #86efac !important;
+  color: #0f172a !important;
+}
+
+.modern-erp-cards .main-content .dashboard-grid > .card:nth-child(5n+5):not(:has(table)):not(:has(input)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:nth-child(5n+5):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]),
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"][style*="padding"]:nth-child(5n+5):not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper)):not([style*="color: white"]):not([style*="color: #fff"]):not([style*="linear-gradient"]) {
+  background: linear-gradient(135deg, #faf6ff 0%, #efe6ff 100%) !important;
+  border-color: #c4b5fd !important;
+  color: #0f172a !important;
+}
+
+.modern-erp-cards .main-content .dashboard-grid > .card:not(:has(table)):not(:has(input))::after,
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper))::after,
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"][style*="padding"]:not(:has(table)):not(:has(input)):not(:has(.recharts-wrapper))::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 65%;
+  height: 40px;
+  pointer-events: none;
+  opacity: 0.65;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'%3E%3Cpath d='M0,28 Q20,24 35,16 T65,18 T100,4 L100,32 L0,32 Z' fill='%2364748b' fill-opacity='0.14'/%3E%3Cpath d='M0,28 Q20,24 35,16 T65,18 T100,4' fill='none' stroke='%23475569' stroke-width='2' stroke-opacity='0.45'/%3E%3C/svg%3E");
+}
+
+/* Énfasis en íconos dentro de tarjetas KPI */
+.modern-erp-cards .main-content .dashboard-grid > .card svg.lucide,
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > .card:not(:has(table)) svg.lucide,
+.modern-erp-cards .main-content div[style*="grid-template-columns: repeat"] > div[style*="border-radius"]:not(:has(table)) svg.lucide {
+  transform: scale(1.25);
+}
+
+/* Tablas unificadas */
+.modern-erp-cards .main-content table {
+  border-collapse: collapse;
+}
+
+.modern-erp-cards .main-content table thead th {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  border-bottom: 1.5px solid #e2e8f0 !important;
+}
+
+.modern-erp-cards .main-content table tbody tr {
+  border-bottom: 1px solid #f1f5f9 !important;
+  transition: background-color 0.14s ease;
+}
+
+.modern-erp-cards .main-content table tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+/* Botones e inputs unificados */
+.modern-erp-cards .main-content .btn-primary {
+  background-color: #74082a !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 12px rgba(116, 8, 42, 0.22) !important;
+}
+
+.modern-erp-cards .main-content input:not([type="checkbox"]):not([type="radio"]),
+.modern-erp-cards .main-content select {
+  border-radius: 10px !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Primer campo parametrizable de todas las grillas */
+:root {
+  --grid-first-col-color: #B70B50;
+  --grid-first-col-size: 13px;
+  --grid-first-col-font: inherit;
+}
+
+table tbody tr td:first-child,
+table tbody tr td:first-child a,
+table tbody tr td:first-child span:not(.badge) {
+  color: var(--grid-first-col-color) !important;
+  font-size: var(--grid-first-col-size) !important;
+  font-family: var(--grid-first-col-font) !important;
+}

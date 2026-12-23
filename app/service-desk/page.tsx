@@ -6,8 +6,10 @@ import {
   CheckCircle2, Plus, Search, X, Send, Flame, Wrench, RefreshCw, Activity
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 
 export default function ServiceDeskPage() {
+  const breiner2 = useBrainer2();
   const { user } = useAuth();
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -237,6 +239,40 @@ export default function ServiceDeskPage() {
   return (
     <div style={{ padding: '1.5rem 2rem', maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* HEADER GLPI MODERNO */}
+      {breiner2 ? (
+        <BrainerHeroBanner
+          title="Mesa de Servicio y Atención de Casos"
+          subtitle="Gestión centralizada de incidencias, asignación de responsables y seguimiento de soluciones"
+          icon={<Activity size={28} />}
+          actions={
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                onClick={fetchTickets}
+                disabled={loading}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.45rem',
+                  padding: '0.52rem 1rem', borderRadius: '10px',
+                  border: '1px solid rgba(255,255,255,0.3)', backgroundColor: 'rgba(255,255,255,0.16)',
+                  color: 'white', fontWeight: '700', fontSize: '0.8rem', cursor: 'pointer'
+                }}
+              >
+                <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Actualizar
+              </button>
+              <button
+                onClick={() => setIsCreateModalOpen(true)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.45rem',
+                  padding: '0.52rem 1.05rem', borderRadius: '10px',
+                  border: 'none', backgroundColor: 'white',
+                  color: '#80082E', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer'
+                }}
+              >
+                <Plus size={16} /> Nuevo Caso
+              </button>
+            </div>
+          }
+        />
+      ) : (
       <div style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
         padding: '1.5rem 2rem',
@@ -293,6 +329,7 @@ export default function ServiceDeskPage() {
           </button>
         </div>
       </div>
+      )}
 
       {/* KPI CARDS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { syncOrderMovements } from '@/lib/inventory-sync';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import { 
   Scissors, 
   Clock, 
@@ -25,6 +26,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import { useAuth } from '@/hooks/useAuth';
 
 export default function CuttingDashboard() {
+  const breiner2 = useBrainer2();
   const { profile } = useAuth();
   const isAdmin = profile?.roles?.name?.toLowerCase() === 'administrador';
 
@@ -139,6 +141,14 @@ export default function CuttingDashboard() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', padding: '1rem 0' }}>
       
       {/* Banner / Header */}
+      {breiner2 && (
+        <BrainerHeroBanner
+          title="Mesa de Tendido Industrial"
+          subtitle="Panel de control para cortadores. Gestiona el extendido, trazo y reporte de capas físicas"
+          icon={<Scissors size={28} style={{ transform: 'rotate(-45deg)' }} />}
+        />
+      )}
+      {!breiner2 && (
       <div style={{ 
         display: 'flex', 
         justifyContent: 'space-between', 
@@ -212,6 +222,7 @@ export default function CuttingDashboard() {
           </button>
         </div>
       </div>
+      )}
 
       {/* Filters and Search */}
       <div style={{ 

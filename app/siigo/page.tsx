@@ -3,6 +3,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import { 
   Settings, 
   Terminal, 
@@ -30,6 +31,7 @@ import {
 } from 'recharts';
 
 export default function SiigoIntegrationPage() {
+  const breiner2 = useBrainer2();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'console' | 'config' | 'logs' | 'invoices'>('dashboard');
 
   // Invoices tab states
@@ -313,15 +315,24 @@ export default function SiigoIntegrationPage() {
     <div style={{ padding: '2rem', maxWidth: '1400px', margin: '0 auto', fontFamily: 'system-ui, sans-serif', color: '#1e293b', backgroundColor: '#f8fafc', minHeight: '100vh' }}>
       
       {/* ── HEADER ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, color: '#0f172a' }}>
-            <Database size={28} color="#4f46e5" /> Integración SIIGO API
-          </h1>
-          <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '0.25rem' }}>
-            Módulo corporativo desacoplado con Clean Architecture y monitoreo en tiempo real.
-          </p>
+      {breiner2 ? (
+        <div style={{ marginBottom: '2rem' }}>
+          <BrainerHeroBanner
+            title="Integración SIIGO API"
+            subtitle="Módulo corporativo desacoplado con Clean Architecture y monitoreo en tiempo real"
+            icon={<Database size={28} />}
+          />
         </div>
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, color: '#0f172a' }}>
+              <Database size={28} color="#4f46e5" /> Integración SIIGO API
+            </h1>
+            <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '0.25rem' }}>
+              Módulo corporativo desacoplado con Clean Architecture y monitoreo en tiempo real.
+            </p>
+          </div>
         <div style={{ display: 'flex', gap: '0.75rem' }}>
           <button 
             onClick={testConnection} 
@@ -337,6 +348,7 @@ export default function SiigoIntegrationPage() {
           </button>
         </div>
       </div>
+      )}
 
       {/* Connection Test Results Notification */}
       {connectionResult && (

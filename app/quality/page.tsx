@@ -7,7 +7,8 @@ import Link from 'next/link';
 import {
   CheckCircle2, XCircle, AlertCircle, Search, ClipboardCheck,
   Plus, X, Loader2, ClipboardList, Package, Bell, QrCode, Award, Star, Activity, AlertTriangle,
-  FileText, Printer
+  FileText, Printer, RotateCcw, Tag, Eye, Archive, ShieldCheck, Clock,
+  Shirt, MoreVertical, SlidersHorizontal, DollarSign, Building2, Calendar, Check
 } from 'lucide-react';
 import { generateApprovedSummaryPdfHtml } from '@/lib/approved-order-pdf';
 
@@ -166,8 +167,17 @@ export default function QualityPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [iconOnlyButtons, setIconOnlyButtons] = useState(false);
+  const [modernView, setModernView] = useState(false);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('Pendiente');
+  const [filterWorkshop, setFilterWorkshop] = useState('');
+  const [filterDateRange, setFilterDateRange] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [filterFinance, setFilterFinance] = useState('');
+  const [onlyWithRejections, setOnlyWithRejections] = useState(false);
+  const [pageSize, setPageSize] = useState(10);
+  const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [qualityPage, setQualityPage] = useState(0);
   const [rejectionsPage, setRejectionsPage] = useState(0);
   const [rejectionsSearch, setRejectionsSearch] = useState('');
@@ -249,7 +259,7 @@ export default function QualityPage() {
   });
 
   useEffect(() => {
-    fetchAll(() => supabase.from('products').select('*').neq('estado', 'inactivo')).then(setProducts);
+    fetchAll(() => supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url, categories(id, categoria)').neq('estado', 'inactivo')).then(setProducts);
     supabase.from('sizes').select('*').order('orden_visual', { ascending: true }).then(({ data }) => setSizes(data || []));
     supabase.from('colors').select('*').then(({ data }) => setColors(data || []));
     supabase.from('fabrics').select('*').then(({ data }) => setFabrics(data || []));
@@ -259,6 +269,16 @@ export default function QualityPage() {
     supabase.from('company_params').select('*').eq('name', 'print_sticker_config').maybeSingle().then(({ data }) => {
       if (data && data.value) {
         try { setStickerConfig(prev => ({ ...prev, ...JSON.parse(data.value) })); } catch (e) {}
+      }
+    });
+    supabase.from('company_params').select('value').eq('name', 'quality_icon_buttons').maybeSingle().then(({ data }) => {
+      if (data?.value === 'true') setIconOnlyButtons(true);
+    });
+    supabase.from('company_params').select('value').eq('name', 'quality_modern_view').maybeSingle().then(({ data }) => {
+      if (data?.value === 'true') {
+        setModernView(true);
+        setFilterStatus('');
+        setPageSize(5);
       }
     });
     fetchInspections();
@@ -291,9 +311,10 @@ export default function QualityPage() {
   async function fetchActiveSewingOrdersConsolidated() {
     const { data } = await supabase
       .from('sewing_orders')
-      .select('id, confeccion_code, status, orders(client_name), workshops(nombre_taller), sewing_order_sizes(cantidad_planeada)');
+      .select('id, confeccion_code, status, orders(client_name), workshops(nombre_taller), sewing_order_sizes(cantidad_planeada)')
+      .in('status', ['En Confección', 'Enviado a Taller']);
     if (data) {
-      const active = data.filter((o: any) => o.status === 'En Confección' || o.status === 'Enviado a Taller');
+      const active = data;
       setSewingOrdersInWorkshopsCount(active.length);
       let qty = 0;
       active.forEach((o: any) => {
@@ -325,7 +346,7 @@ export default function QualityPage() {
       if (soIds.length > 0) {
         const { data: fetchedSo, error: soErr } = await supabase
           .from('sewing_orders')
-          .select('id, confeccion_code, product_id, parent_order_id, status, cantidad_planeada, cantidad_confeccionada, created_at, workshops(id, nombre_taller), products(id, nombre_producto, codigo_referencia), sewing_order_sizes(cantidad_planeada)')
+          .select('id, confeccion_code, product_id, parent_order_id, status, cantidad_planeada, cantidad_confeccionada, created_at, workshops(id, nombre_taller), products(id, nombre_producto, codigo_referencia, categoria, imagen_url, categories(categoria)), sewing_order_sizes(cantidad_planeada)')
           .in('id', soIds);
 
         if (soErr) console.error('Error fetching sewing_orders by IDs:', soErr);
@@ -486,8 +507,8 @@ export default function QualityPage() {
   };
 
   const handleToggleDisableOrder = async (inspection: any) => {
-    const isCurrentlyDisabled = inspection.status === 'Rechazado';
-    const actionText = isCurrentlyDisabled ? 'habilitar nuevamente' : 'inhabilitar';
+    const isCurrentlyDisabled = (inspection.notes || '').includes('[INHABILITADO]') || inspection.status === 'Inhabilitado';
+    const actionText = isCurrentlyDisabled ? 'restaurar a Calidad' : 'archivar y enviar a Históricos';
     const newStatus = isCurrentlyDisabled ? 'Pendiente' : 'Rechazado';
 
     if (!window.confirm(`¿Está seguro de que desea ${actionText} la orden ${inspection.sewing_orders?.confeccion_code || 'seleccionada'}?`)) return;
@@ -504,7 +525,7 @@ export default function QualityPage() {
 
       if (error) throw error;
 
-      alert(`✓ Orden ${isCurrentlyDisabled ? 'habilitada' : 'inhabilitada'} correctamente.`);
+      alert(`✓ Orden ${isCurrentlyDisabled ? 'restaurada a Calidad' : 'archivada en Históricos'} correctamente.`);
       fetchInspections();
     } catch (err: any) {
       alert('Error al cambiar estado de inhabilitación: ' + err.message);
@@ -1582,36 +1603,58 @@ export default function QualityPage() {
     let matchStatus = true;
     const isVirtual = String(i.id).startsWith('virtual-');
 
+    const isArchived = (i.notes || '').includes('[INHABILITADO]') || i.status === 'Inhabilitado';
+
     if (filterStatus === 'Pendientes de Pago' || filterStatus === 'Pendiente para Pago' || filterStatus === 'Pendiente de Pago') {
       // Solo órdenes reales con prendas aprobadas o en etapa de cierre/pago que aún no están pagadas/autorizadas
       const hasApprovedOrPayable = (Number(i.items_approved) > 0) || (Number(i.valor_pagar) > 0) || i.current_stage === 4 || i.status === 'Aprobado';
       const isPendingPayment = i.pago_status !== 'Autorizado para Pago' && i.pago_status !== 'Pagado';
-      matchStatus = !isVirtual && hasApprovedOrPayable && isPendingPayment && i.status !== 'Inhabilitado';
+      matchStatus = !isVirtual && hasApprovedOrPayable && isPendingPayment && !isArchived;
     } else if (filterStatus === 'Pendiente') {
       // Etapa 1: Pendiente de recibo o inspección física inicial
       const isEarlyStage = (i.current_stage === 1 || !i.current_stage) && i.status !== 'Aprobado' && i.status !== 'Rechazado';
       const isPendienteRecibo = isVirtual || (i.status === 'Pendiente' && (!i.received_at || (Number(i.items_approved) === 0 && Number(i.items_rejected) === 0)));
-      matchStatus = (isEarlyStage || isPendienteRecibo) && i.current_stage !== 4 && i.status !== 'Aprobado' && i.status !== 'Inhabilitado';
+      matchStatus = (isEarlyStage || isPendienteRecibo) && i.current_stage !== 4 && i.status !== 'Aprobado' && !isArchived;
     } else if (filterStatus === 'Aprobado') {
-      matchStatus = (i.status === 'Aprobado' || (i.current_stage === 4 && Number(i.items_approved) > 0)) && i.status !== 'Inhabilitado';
+      matchStatus = (i.status === 'Aprobado' || (i.current_stage === 4 && Number(i.items_approved) > 0)) && !isArchived;
     } else if (filterStatus === 'Reproceso') {
-      matchStatus = (i.status === 'Reproceso' || i.current_stage === 2) && i.status !== 'Inhabilitado';
+      matchStatus = (i.status === 'Reproceso' || i.current_stage === 2) && !isArchived;
     } else if (filterStatus === 'Doblado') {
-      matchStatus = (i.status === 'Doblado' || (i.current_stage === 3 && !i.packaged_at)) && i.status !== 'Inhabilitado';
+      matchStatus = (i.status === 'Doblado' || (i.current_stage === 3 && !i.packaged_at)) && !isArchived;
     } else if (filterStatus === 'Empacado') {
-      matchStatus = (i.status === 'Empacado' || (i.current_stage === 3 && !!i.packaged_at)) && i.status !== 'Inhabilitado';
+      matchStatus = (i.status === 'Empacado' || (i.current_stage === 3 && !!i.packaged_at)) && !isArchived;
     } else if (filterStatus === 'Rechazado') {
-      matchStatus = (i.status === 'Rechazado' || (Number(i.items_rejected) > 0 && Number(i.items_approved) === 0)) && i.status !== 'Inhabilitado';
+      matchStatus = (i.status === 'Rechazado' || (Number(i.items_rejected) > 0 && Number(i.items_approved) === 0)) && !isArchived;
     } else if (filterStatus === 'Inhabilitado') {
-      matchStatus = i.status === 'Inhabilitado';
+      matchStatus = isArchived;
     } else if (filterStatus) {
-      matchStatus = i.status === filterStatus;
+      matchStatus = i.status === filterStatus && !isArchived;
     } else {
       // Por defecto ("Todos"), excluir inhabilitadas
-      matchStatus = i.status !== 'Inhabilitado';
+      matchStatus = !isArchived;
     }
-    return matchSearch && matchStatus;
+    const matchWorkshop = !filterWorkshop || workshop === filterWorkshop;
+    let matchDate = true;
+    if (filterDateRange && i.created_at) {
+      const createdMs = new Date(i.created_at).getTime();
+      const nowMs = Date.now();
+      if (filterDateRange === 'today') {
+        matchDate = new Date(i.created_at).toDateString() === new Date().toDateString();
+      } else if (filterDateRange === '7d') {
+        matchDate = nowMs - createdMs <= 7 * 86400000;
+      } else if (filterDateRange === '30d') {
+        matchDate = nowMs - createdMs <= 30 * 8640000;
+      }
+    }
+    const finStatus = i.pago_status || 'Pendiente';
+    const matchFinance = !filterFinance || finStatus === filterFinance;
+    const matchRejections = !onlyWithRejections || Number(i.items_rejected) > 0;
+    return matchSearch && matchStatus && matchWorkshop && matchDate && matchFinance && matchRejections;
   });
+
+  const uniqueWorkshops = Array.from(new Set(
+    inspections.map((i: any) => i.workshop_name || i.sewing_orders?.workshops?.nombre_taller).filter(Boolean)
+  )).sort() as string[];
 
   const detailRows = orderDetail ? getDetailRows(orderDetail) : [];
   const { totalApproved: rowTotalApproved, totalRejected: rowTotalRejected } = computeTotalsFromRows(detailRows);
@@ -1637,6 +1680,145 @@ export default function QualityPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', paddingBottom: '4rem' }}>
 
+      {modernView ? (
+        <>
+          {/* Header Moderno */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '1rem',
+            padding: '1.35rem 1.75rem',
+            borderRadius: '18px',
+            position: 'relative',
+            overflow: 'hidden',
+            backgroundColor: '#3a041d',
+            boxShadow: '0 10px 28px rgba(72, 4, 34, 0.28)',
+            border: '1px solid rgba(255,255,255,0.16)'
+          }}>
+            <div style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundImage: 'linear-gradient(90deg, rgba(48,4,26,0.76) 0%, rgba(157,23,77,0.12) 55%, rgba(48,4,26,0.45) 100%), url(/images/textile-fashion-bg.jpg)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              filter: 'brightness(1.42) contrast(1.18) saturate(1.3)',
+              pointerEvents: 'none',
+              zIndex: 0
+            }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', position: 'relative', zIndex: 1 }}>
+              <div style={{ width: '54px', height: '54px', background: 'linear-gradient(135deg, #f43f5e 0%, #db2777 50%, #be185d 100%)', borderRadius: '14px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 16px rgba(219, 39, 119, 0.4)' }}>
+                <ShieldCheck size={28} />
+              </div>
+              <div>
+                <h1 style={{ fontSize: '1.65rem', fontWeight: '900', margin: 0, color: 'white', letterSpacing: '-0.02em' }}>
+                  Control de Calidad
+                </h1>
+                <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.86rem', margin: '0.15rem 0 0', fontWeight: '500' }}>
+                  Aseguramiento de calidad en la producción
+                </p>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', position: 'relative', zIndex: 1 }}>
+              <Link
+                href="/inventory/rejections"
+                style={{
+                  backgroundColor: 'white',
+                  color: '#0f172a',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '0.58rem 1.05rem',
+                  fontSize: '0.82rem',
+                  fontWeight: '700',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  textDecoration: 'none',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+                }}
+              >
+                <Package size={16} /> Bodega de Rechazos
+              </Link>
+              <button
+                onClick={() => { setForm(EMPTY_FORM); setEditingId(null); setOrderDetail(null); setShowModal(true); }}
+                style={{
+                  background: 'linear-gradient(135deg, #db2777 0%, #9d174d 100%)',
+                  color: 'white',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  borderRadius: '10px',
+                  padding: '0.6rem 1.2rem',
+                  fontSize: '0.82rem',
+                  fontWeight: '800',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 14px rgba(219, 39, 119, 0.38)'
+                }}
+              >
+                <Plus size={16} /> Nueva Inspección
+              </button>
+            </div>
+          </div>
+
+          {/* 5 Tarjetas KPI Modernas */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+            {[
+              { key: 'avg_time', label: 'T. Promedio Inspección', value: avgHours > 0 ? `${avgHours.toFixed(1)} h` : '0.0 h', sub: `${inspections.length} lotes`, color: '#2563eb', icon: Clock, bg: 'linear-gradient(135deg, #f4f8ff 0%, #e4efff 100%)', border: '#93c5fd', wave: '#93c5fd' },
+              { key: 'pending_finance', label: 'Pendientes Financieros', value: `$${totalValueToPay.toLocaleString('es-CO')}`, sub: 'Por aprobar pago', color: '#d97706', icon: AlertCircle, bg: 'linear-gradient(135deg, #fffbf2 0%, #fef0d5 100%)', border: '#fbbf24', wave: '#fcd34d' },
+              { key: 'discounts', label: 'Descuentos por Defectos', value: `$${totalValueDiscounted.toLocaleString('es-CO')}`, sub: 'En liquidaciones', color: '#e11d48', icon: XCircle, bg: 'linear-gradient(135deg, #fff5f6 0%, #ffe4e8 100%)', border: '#fda4af', wave: '#fda4af' },
+              { key: 'quality_pct', label: 'Calidad General', value: `${qualityPct}%`, sub: `${approved} aprob. / ${rejected} rech.`, color: '#16a34a', icon: ShieldCheck, bg: 'linear-gradient(135deg, #f2fdf6 0%, #dcfce8 100%)', border: '#86efac', wave: '#86efac' },
+              { key: 'workshop_consolidated', label: 'Consolidado Talleres', value: `${sewingOrdersInWorkshopsCount} Órdenes`, sub: `${sewingOrdersInWorkshopsQty.toLocaleString()} prendas`, color: '#7c3aed', icon: Package, bg: 'linear-gradient(135deg, #faf6ff 0%, #efe6ff 100%)', border: '#c4b5fd', wave: '#c4b5fd' }
+            ].map((k, i) => (
+              <div
+                key={i}
+                onClick={() => setSelectedKpiCard(k.key as any)}
+                style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  padding: '1.25rem 1.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '1rem',
+                  border: `2px solid ${k.border}`,
+                  borderRadius: '16px',
+                  background: k.bg,
+                  boxShadow: '0 6px 16px rgba(15, 23, 42, 0.05)',
+                  cursor: 'pointer',
+                  transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                }}
+              >
+                <div style={{
+                  width: '54px',
+                  height: '54px',
+                  borderRadius: '16px',
+                  backgroundColor: 'rgba(255,255,255,0.92)',
+                  border: `1.5px solid ${k.border}`,
+                  color: k.color,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: `0 4px 12px ${k.color}22`
+                }}>
+                  <k.icon size={28} strokeWidth={2.2} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0, position: 'relative', zIndex: 1 }}>
+                  <p style={{ fontSize: '0.75rem', fontWeight: '700', color: '#475569', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.label}</p>
+                  <h3 style={{ fontSize: '1.45rem', fontWeight: '900', margin: '0.15rem 0', color: '#0f172a', letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.value}</h3>
+                  <p style={{ fontSize: '0.72rem', fontWeight: '700', color: k.color, margin: 0 }}>{k.sub}</p>
+                </div>
+                <svg viewBox="0 0 100 32" preserveAspectRatio="none" style={{ position: 'absolute', right: 0, bottom: 0, width: '68%', height: '42px', opacity: 0.78, pointerEvents: 'none' }}>
+                  <path d="M0,28 Q20,24 35,16 T65,18 T100,4 L100,32 L0,32 Z" fill={k.wave} fillOpacity="0.38" />
+                  <path d="M0,28 Q20,24 35,16 T65,18 T100,4" fill="none" stroke={k.color} strokeWidth="2.2" strokeOpacity="0.8" />
+                </svg>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+      <>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -1722,9 +1904,48 @@ export default function QualityPage() {
           </div>
         ))}
       </div>
+      </>
+      )}
 
       {/* Tabbed interface for Satellite Ranking and Alerts/News */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {modernView ? (
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            {[
+              { key: null, label: 'Órdenes', icon: ClipboardList },
+              { key: 'tracking', label: 'Seguimiento', icon: Package },
+              { key: 'ranking', label: 'Ranking Satélites', icon: Award },
+              { key: 'alerts', label: 'Alertas', icon: Bell },
+              { key: 'rejections', label: 'Rechazos', icon: AlertTriangle }
+            ].map(({ key, label, icon: Icon }) => {
+              const isActive = activeDashboardTab === key;
+              return (
+                <button
+                  key={String(key)}
+                  type="button"
+                  onClick={() => setActiveDashboardTab(key as any)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    padding: '0.55rem 1.05rem',
+                    borderRadius: '10px',
+                    border: isActive ? 'none' : '1px solid #e2e8f0',
+                    backgroundColor: isActive ? '#74082a' : 'white',
+                    color: isActive ? 'white' : '#334155',
+                    fontSize: '0.82rem',
+                    fontWeight: isActive ? '800' : '600',
+                    cursor: 'pointer',
+                    boxShadow: isActive ? '0 4px 10px rgba(116, 8, 42, 0.2)' : '0 1px 2px rgba(15,23,42,0.03)',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <Icon size={15} /> {label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(4, 1fr)',
@@ -1767,6 +1988,7 @@ export default function QualityPage() {
             );
           })}
         </div>
+        )}
 
         {/* 📅 DASHBOARD DE GESTIÓN DIARIA Y SEMANAL POR USUARIO */}
         {activeDashboardTab === 'daily_user' && (
@@ -2965,6 +3187,85 @@ export default function QualityPage() {
 
       {/* Inspection List */}
       <div className="card" style={{ padding: 0, borderRadius: '16px', overflow: 'hidden' }}>
+        {modernView ? (
+          <div style={{ backgroundColor: 'white', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ padding: '1rem 1.25rem', display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ position: 'relative', flex: '1 1 230px' }}>
+                <Search size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <input
+                  type="text"
+                  placeholder="Buscar orden, producto o referencia..."
+                  value={search}
+                  onChange={e => { setSearch(e.target.value); setQualityPage(0); }}
+                  style={{ width: '100%', padding: '0.56rem 1rem 0.56rem 2.4rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.82rem', backgroundColor: '#f8fafc', color: '#0f172a' }}
+                />
+              </div>
+              <select
+                value={filterStatus}
+                onChange={e => { setFilterStatus(e.target.value); setQualityPage(0); }}
+                style={{ padding: '0.56rem 0.85rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.8rem', fontWeight: '600', color: '#334155', backgroundColor: 'white', cursor: 'pointer' }}
+              >
+                <option value="">Todos los Estados</option>
+                <option value="Pendientes de Pago">Pendientes de Pago</option>
+                {STATUS_OPTIONS.filter(s => s !== 'Inhabilitado').map(s => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+              <select
+                value={filterWorkshop}
+                onChange={e => { setFilterWorkshop(e.target.value); setQualityPage(0); }}
+                style={{ padding: '0.56rem 0.85rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.8rem', fontWeight: '600', color: '#334155', backgroundColor: 'white', cursor: 'pointer', maxWidth: '185px' }}
+              >
+                <option value="">Todos los Talleres</option>
+                {uniqueWorkshops.map(w => (
+                  <option key={w} value={w}>{w}</option>
+                ))}
+              </select>
+              <select
+                value={filterDateRange}
+                onChange={e => { setFilterDateRange(e.target.value); setQualityPage(0); }}
+                style={{ padding: '0.56rem 0.85rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.8rem', fontWeight: '600', color: '#334155', backgroundColor: 'white', cursor: 'pointer' }}
+              >
+                <option value="">Rango de Fechas</option>
+                <option value="today">Hoy</option>
+                <option value="7d">Últimos 7 días</option>
+                <option value="30d">Últimos 30 días</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setShowAdvancedFilters(p => !p)}
+                style={{ padding: '0.56rem 0.9rem', borderRadius: '10px', border: showAdvancedFilters ? '1px solid #74082a' : '1px solid #e2e8f0', backgroundColor: showAdvancedFilters ? '#fdf2f4' : 'white', color: showAdvancedFilters ? '#74082a' : '#334155', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <SlidersHorizontal size={14} /> Filtros Avanzados
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSearch(''); setFilterStatus(''); setFilterWorkshop(''); setFilterDateRange(''); setFilterFinance(''); setOnlyWithRejections(false); setQualityPage(0); }}
+                style={{ padding: '0.56rem 0.9rem', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: 'white', color: '#334155', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <RotateCcw size={14} /> Limpiar
+              </button>
+            </div>
+            {showAdvancedFilters && (
+              <div style={{ padding: '0.75rem 1.25rem', borderTop: '1px solid #f1f5f9', backgroundColor: '#f8fafc', display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  value={filterFinance}
+                  onChange={e => { setFilterFinance(e.target.value); setQualityPage(0); }}
+                  style={{ padding: '0.45rem 0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.78rem', fontWeight: '600', color: '#334155', backgroundColor: 'white' }}
+                >
+                  <option value="">Estado Financiero (Todos)</option>
+                  <option value="Pendiente">Pendiente</option>
+                  <option value="Autorizado para Pago">Autorizado para Pago</option>
+                  <option value="Pagado">Pagado</option>
+                </select>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', fontWeight: '700', color: '#334155', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={onlyWithRejections} onChange={e => { setOnlyWithRejections(e.target.checked); setQualityPage(0); }} />
+                  Solo lotes con prendas rechazadas
+                </label>
+              </div>
+            )}
+          </div>
+        ) : (
         <div style={{ padding: '1.25rem 1.5rem', backgroundColor: '#f8fafc', borderBottom: '1px solid var(--border)', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
             <Search size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -2972,7 +3273,7 @@ export default function QualityPage() {
               style={{ width: '100%', padding: '0.65rem 1rem 0.65rem 2.5rem', borderRadius: '10px', border: '1.5px solid var(--border)', fontSize: '0.85rem' }} />
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {['', 'Pendientes de Pago', ...STATUS_OPTIONS].map(s => (
+            {['', 'Pendientes de Pago', ...STATUS_OPTIONS.filter(s => s !== 'Inhabilitado')].map(s => (
               <button key={s} onClick={() => { setFilterStatus(s); setQualityPage(0); }} className="btn" style={{
                 fontSize: '0.72rem', fontWeight: '800', padding: '0.5rem 0.875rem',
                 backgroundColor: filterStatus === s ? (s === 'Pendientes de Pago' ? '#d97706' : '#80082E') : 'white',
@@ -2986,6 +3287,7 @@ export default function QualityPage() {
             ))}
           </div>
         </div>
+        )}
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {loading ? (
@@ -2997,11 +3299,236 @@ export default function QualityPage() {
             </div>
           ) : (
             (() => {
-              const maxQualityPage = Math.max(0, Math.ceil(filtered.length / 10) - 1);
+              const effectivePageSize = modernView ? pageSize : 10;
+              const maxQualityPage = Math.max(0, Math.ceil(filtered.length / effectivePageSize) - 1);
               const currentQualityPage = Math.min(qualityPage, maxQualityPage);
               return (
                 <>
-                  {filtered.slice(currentQualityPage * 10, (currentQualityPage + 1) * 10).map((item: any) => {
+                  {modernView ? (
+                    <div style={{ overflowX: 'auto', backgroundColor: 'white' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#475569', fontSize: '0.73rem', fontWeight: '700', textAlign: 'left' }}>
+                            <th style={{ padding: '0.8rem 0.6rem 0.8rem 1.25rem', width: '32px' }}><input type="checkbox" aria-label="Seleccionar todos" /></th>
+                            <th style={{ padding: '0.8rem 0.75rem' }}>Orden</th>
+                            <th style={{ padding: '0.8rem 0.75rem' }}>Producto / Referencia</th>
+                            <th style={{ padding: '0.8rem 0.75rem' }}>Color</th>
+                            <th style={{ padding: '0.8rem 0.75rem' }}>Taller / Satélite</th>
+                            <th style={{ padding: '0.8rem 0.6rem', textAlign: 'right' }}>Cantidad</th>
+                            <th style={{ padding: '0.8rem 0.6rem', textAlign: 'right' }}>Recibidas</th>
+                            <th style={{ padding: '0.8rem 0.6rem', textAlign: 'right' }}>Aprobadas</th>
+                            <th style={{ padding: '0.8rem 0.6rem', textAlign: 'right' }}>Rechazadas</th>
+                            <th style={{ padding: '0.8rem 0.6rem', textAlign: 'center' }}>Avance</th>
+                            <th style={{ padding: '0.8rem 0.75rem' }}>Estado</th>
+                            <th style={{ padding: '0.8rem 0.75rem' }}>Financiero</th>
+                            <th style={{ padding: '0.8rem 0.75rem' }}>Fecha</th>
+                            <th style={{ padding: '0.8rem 1.25rem 0.8rem 0.75rem', textAlign: 'right' }}>Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filtered.slice(currentQualityPage * effectivePageSize, (currentQualityPage + 1) * effectivePageSize).map((item: any) => {
+                            const statusPalette: Record<string, { bg: string; color: string; border: string; dot: string }> = {
+                              Aprobado: { bg: '#dcfce7', color: '#15803d', border: '#bbf7d0', dot: '#16a34a' },
+                              Reproceso: { bg: '#f3e8ff', color: '#7e22ce', border: '#e9d5ff', dot: '#9333ea' },
+                              Doblado: { bg: '#e0f2fe', color: '#0369a1', border: '#bae6fd', dot: '#0284c7' },
+                              Empacado: { bg: '#ccfbf1', color: '#0f766e', border: '#99f6e4', dot: '#0d9488' },
+                              Rechazado: { bg: '#fee2e2', color: '#dc2626', border: '#fecaca', dot: '#dc2626' },
+                              Pendiente: { bg: '#eff6ff', color: '#1d4ed8', border: '#dbeafe', dot: '#2563eb' },
+                            };
+                            const statusColor = statusPalette[item.status] || { bg: '#fef3c7', color: '#b45309', border: '#fde68a', dot: '#d97706' };
+                            const ordCons = item.orders?.consecutive
+                              ? `OC-${item.orders.consecutive.toString().padStart(4, '0')}`
+                              : (item.sewing_orders?.parent_order?.consecutive
+                                ? `OC-${item.sewing_orders.parent_order.consecutive.toString().padStart(4, '0')}`
+                                : (item.orders?.internal_code || item.sewing_orders?.parent_order?.internal_code || ''));
+                            const confCode = item.sewing_orders?.confeccion_code || '';
+                            const orderCode = ordCons || confCode || 'ORDEN';
+                            const workshopName = item.workshop_name || item.sewing_orders?.workshops?.nombre_taller || 'Sin Taller';
+                            const cutsList = item.sewing_orders?.parent_order?.cuts || item.orders?.cuts || [];
+                            let relevantCut = cutsList[0];
+                            if (item.sewing_orders?.product_id) {
+                              const match = cutsList.find((c: any) => String(c.product_id) === String(item.sewing_orders.product_id));
+                              if (match) relevantCut = match;
+                            }
+                            const targetProdId = item.sewing_orders?.product_id || relevantCut?.product_id || item.orders?.cuts?.[0]?.product_id;
+                            const directProd = item.sewing_orders?.products;
+                            const cutProd = relevantCut?.products;
+                            const masterProd = targetProdId ? products.find((p: any) => String(p.id) === String(targetProdId)) : null;
+                            const prodObj = directProd || cutProd || masterProd;
+                            const productName = (prodObj?.nombre_producto || prodObj?.name || item.sewing_orders?.orders?.client_name || 'Sin Referencia').replace(/^(no\s*usar|doble\s*no\s*ingresar)\s+/i, '').trim();
+                            const refCode = prodObj?.codigo_referencia || masterProd?.codigo_referencia || '';
+                            const prodImage = prodObj?.imagen_url || masterProd?.imagen_url || '';
+                            const prodCategory = prodObj?.categories?.categoria || prodObj?.categoria || masterProd?.categories?.categoria || masterProd?.categoria || '';
+
+                            let colorName = '';
+                            let colorHex = '';
+                            let fabricName = '';
+                            if (relevantCut) {
+                              const joinedColor = relevantCut.colors;
+                              const localColor = relevantCut.color_id ? colors.find((c: any) => String(c.id) === String(relevantCut.color_id)) : null;
+                              const colorObj = joinedColor || localColor;
+                              colorName = (colorObj?.nombre_color || colorObj?.codigo_color || relevantCut.color || relevantCut.color_name || '').trim();
+                              colorHex = colorObj?.hex_color || '';
+
+                              const joinedFabric = relevantCut.fabrics;
+                              const localFabric = relevantCut.fabric_id ? fabrics.find((f: any) => String(f.id) === String(relevantCut.fabric_id)) : null;
+                              const fabObj = joinedFabric || localFabric;
+                              fabricName = (fabObj?.nombre_tela || fabObj?.codigo_tela || relevantCut.fabric_name || '').trim();
+                            }
+
+                            let displayColor = colorName;
+                            if (!displayColor || displayColor.toLowerCase() === 'sin especificar' || displayColor === '—') {
+                              if (fabricName && fabricName !== '—') {
+                                const commaIdx = fabricName.indexOf(',');
+                                displayColor = commaIdx >= 0 ? fabricName.slice(commaIdx + 1).trim() : fabricName;
+                              } else {
+                                displayColor = '—';
+                              }
+                            }
+                            if (!colorHex && displayColor && displayColor !== '—') {
+                              const lc = displayColor.toLowerCase();
+                              if (lc.includes('negro')) colorHex = '#111827';
+                              else if (lc.includes('blanco')) colorHex = '#ffffff';
+                              else if (lc.includes('vino') || lc.includes('burgundy') || lc.includes('vinotinto')) colorHex = '#74082a';
+                              else if (lc.includes('cafe') || lc.includes('café') || lc.includes('marron')) colorHex = '#78350f';
+                              else if (lc.includes('camel') || lc.includes('beige') || lc.includes('arena')) colorHex = '#c29b61';
+                              else if (lc.includes('crema') || lc.includes('marfil')) colorHex = '#fef3c7';
+                              else if (lc.includes('verde')) colorHex = '#15803d';
+                              else if (lc.includes('azul') || lc.includes('navy') || lc.includes('marino')) colorHex = '#1e3a8a';
+                              else if (lc.includes('rojo')) colorHex = '#dc2626';
+                              else if (lc.includes('amarillo') || lc.includes('mostaza')) colorHex = '#eab308';
+                              else if (lc.includes('rosa') || lc.includes('rosado') || lc.includes('fucsia')) colorHex = '#ec4899';
+                              else if (lc.includes('gris') || lc.includes('plomo')) colorHex = '#64748b';
+                              else if (lc.includes('morado') || lc.includes('lila') || lc.includes('uva')) colorHex = '#7e22ce';
+                              else if (lc.includes('naranja') || lc.includes('terracota')) colorHex = '#ea580c';
+                            }
+
+                            const sosSum = item.sewing_orders?.sewing_order_sizes?.reduce((sum: number, s: any) => sum + (Number(s.cantidad_planeada) || 0), 0) || 0;
+                            const orderQty = sosSum > 0 ? sosSum : (Number(item.sewing_orders?.cantidad_planeada) || Number(item.items_inspected) || 0);
+                            const inspected = Number(item.items_inspected) || 0;
+                            const approved = Number(item.items_approved) || 0;
+                            const rejected = Number(item.items_rejected) || 0;
+                            const pct = orderQty > 0 ? Math.min(100, Math.round(((approved + rejected) / orderQty) * 100)) : 0;
+                            const isPendingReceipt = item.sewing_orders?.status === 'Enviado a Calidad' || item.sewing_orders?.status === 'Validación Calidad';
+                            const finLabel = item.pago_status || 'Pendiente';
+                            const finPaid = finLabel === 'Pagado' || finLabel === 'Autorizado para Pago';
+                            return (
+                              <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}
+                                onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#f8fafc'; }}
+                                onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'white'; }}
+                              >
+                                <td style={{ padding: '0.85rem 0.6rem 0.85rem 1.25rem' }}><input type="checkbox" aria-label={orderCode} /></td>
+                                <td style={{ padding: '0.85rem 0.75rem', whiteSpace: 'nowrap' }}>
+                                  <div style={{ fontWeight: '900', color: '#74082a', fontSize: '0.85rem' }}>{orderCode}</div>
+                                  {confCode && confCode !== orderCode && (
+                                    <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#64748b' }}>{confCode}</div>
+                                  )}
+                                </td>
+                                <td style={{ padding: '0.75rem 0.75rem' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                                    <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, boxShadow: '0 1px 3px rgba(15,23,42,0.06)' }}>
+                                      {prodImage ? (
+                                        <img src={prodImage} alt={productName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                      ) : (
+                                        <Shirt size={20} color={colorHex || '#74082a'} />
+                                      )}
+                                    </div>
+                                    <div style={{ minWidth: 0 }}>
+                                      <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '0.84rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '190px' }}>{productName}</div>
+                                      <div style={{ fontSize: '0.72rem', fontWeight: '600', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '190px' }}>
+                                        {refCode || prodCategory || 'Prenda'}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td style={{ padding: '0.75rem 0.75rem' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    {colorHex && (
+                                      <span style={{ width: '13px', height: '13px', borderRadius: '50%', backgroundColor: colorHex, border: '1px solid rgba(15,23,42,0.22)', flexShrink: 0 }} />
+                                    )}
+                                    <span style={{ fontWeight: '800', color: '#0f172a', fontSize: '0.82rem' }}>{displayColor}</span>
+                                  </div>
+                                </td>
+                                <td style={{ padding: '0.75rem 0.75rem', color: '#0f172a', fontWeight: '700', fontSize: '0.81rem' }}>{workshopName}</td>
+                                <td style={{ padding: '0.75rem 0.6rem', textAlign: 'right', fontWeight: '800', color: '#0f172a', fontSize: '0.84rem' }}>{orderQty.toLocaleString('es-CO')}</td>
+                                <td style={{ padding: '0.75rem 0.6rem', textAlign: 'right', fontWeight: '800', color: '#334155', fontSize: '0.84rem' }}>{inspected.toLocaleString('es-CO')}</td>
+                                <td style={{ padding: '0.75rem 0.6rem', textAlign: 'right', fontWeight: '900', color: '#16a34a', fontSize: '0.84rem' }}>{approved.toLocaleString('es-CO')}</td>
+                                <td style={{ padding: '0.75rem 0.6rem', textAlign: 'right', fontWeight: '900', color: rejected > 0 ? '#dc2626' : '#64748b', fontSize: '0.84rem' }}>{rejected.toLocaleString('es-CO')}</td>
+                                <td style={{ padding: '0.75rem 0.6rem', textAlign: 'center' }}>
+                                  <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '38px', height: '38px' }}>
+                                    <svg width="38" height="38" viewBox="0 0 38 38" style={{ transform: 'rotate(-90deg)' }}>
+                                      <circle cx="19" cy="19" r="15" fill="none" stroke="#e2e8f0" strokeWidth="3.5" />
+                                      <circle cx="19" cy="19" r="15" fill="none" stroke="#10b981" strokeWidth="3.5" strokeDasharray={94.2} strokeDashoffset={94.2 - (94.2 * pct) / 100} strokeLinecap="round" />
+                                    </svg>
+                                    <span style={{ position: 'absolute', fontSize: '0.66rem', fontWeight: '800', color: '#0f172a' }}>{pct}%</span>
+                                  </div>
+                                </td>
+                                <td style={{ padding: '0.75rem 0.75rem', whiteSpace: 'nowrap' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', padding: '0.24rem 0.6rem', borderRadius: '999px', backgroundColor: isPendingReceipt ? '#fffbeb' : statusColor.bg, color: isPendingReceipt ? '#d97706' : statusColor.color, border: `1px solid ${isPendingReceipt ? '#fcd34d' : statusColor.border}`, fontWeight: '700' }}>
+                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: isPendingReceipt ? '#d97706' : statusColor.dot }} />
+                                    {isPendingReceipt ? 'Pendiente Recibo' : (item.status === 'Pendiente' ? 'En Inspección' : item.status)}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '0.75rem 0.75rem', whiteSpace: 'nowrap' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', padding: '0.24rem 0.6rem', borderRadius: '999px', backgroundColor: finPaid ? '#dcfce7' : '#fef3c7', color: finPaid ? '#15803d' : '#b45309', fontWeight: '700' }}>
+                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: finPaid ? '#16a34a' : '#d97706' }} />
+                                    {finLabel}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '0.75rem 0.75rem', color: '#475569', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                                  {item.created_at ? new Date(item.created_at).toLocaleDateString('es-CO') : '—'}
+                                </td>
+                                <td style={{ padding: '0.75rem 1.25rem 0.75rem 0.75rem', textAlign: 'right', whiteSpace: 'nowrap', position: 'relative' }}>
+                                  <div style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
+                                    {isPendingReceipt ? (
+                                      <button className="btn" disabled={receivingCheckId === item.id} onClick={() => handleConfirmReceivedCheck(item)} style={{ padding: '0.42rem 0.85rem', fontSize: '0.75rem', fontWeight: '800', backgroundColor: '#059669', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>
+                                        {receivingCheckId === item.id ? '...' : 'Recibir'}
+                                      </button>
+                                    ) : (
+                                      <button className="btn" onClick={() => openReview(item)} style={{ padding: '0.42rem 0.95rem', fontSize: '0.75rem', fontWeight: '800', backgroundColor: '#74082a', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>
+                                        Revisar
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpenRowMenuId(prev => prev === item.id ? null : item.id)}
+                                      style={{ padding: '0.35rem', backgroundColor: 'transparent', color: '#64748b', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex' }}
+                                      title="Más acciones"
+                                    >
+                                      <MoreVertical size={16} />
+                                    </button>
+                                  </div>
+                                  {openRowMenuId === item.id && (
+                                    <div style={{ position: 'absolute', right: '1.25rem', top: '100%', zIndex: 30, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '10px', boxShadow: '0 10px 25px rgba(15,23,42,0.12)', padding: '0.35rem', minWidth: '165px', textAlign: 'left' }}>
+                                      {(item.status === 'Aprobado' || item.status === 'Doblado' || item.status === 'Empacado') && (
+                                        <button type="button" onClick={() => { setOpenRowMenuId(null); printLabelsForInspection(item); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#0f172a', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                          <Tag size={14} /> Etiquetas
+                                        </button>
+                                      )}
+                                      {(item.status === 'Aprobado' || item.closed_at || item.current_stage === 4) && (
+                                        <button type="button" onClick={() => { setOpenRowMenuId(null); handlePrintApprovedPdf(item); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#1d4ed8', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                          <FileText size={14} /> PDF Aprobado
+                                        </button>
+                                      )}
+                                      <button type="button" onClick={() => { setOpenRowMenuId(null); handleToggleDisableOrder(item); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#6d28d9', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                        <Archive size={14} /> Archivar a Históricos
+                                      </button>
+                                      {isSuperAdmin && (
+                                        <button type="button" onClick={() => { setOpenRowMenuId(null); handleSuperAdminRollbackOrder(item); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#dc2626', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                          <RotateCcw size={14} /> Deshacer Orden
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                  filtered.slice(currentQualityPage * effectivePageSize, (currentQualityPage + 1) * effectivePageSize).map((item: any) => {
             const ordCons = item.orders?.consecutive
               ? `OC-${item.orders.consecutive.toString().padStart(4, '0')}`
               : (item.sewing_orders?.parent_order?.consecutive
@@ -3140,85 +3667,154 @@ export default function QualityPage() {
                     </div>
                   )}
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0 }}>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0, flexWrap: 'wrap' }}>
                   {isSuperAdmin && (
                     <button className="btn"
-                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.72rem', fontWeight: '900', backgroundColor: '#dc2626', color: 'white', border: '1px solid #991b1b', borderRadius: '8px', cursor: 'pointer' }}
+                      style={{ padding: iconOnlyButtons ? '0' : '0.48rem 0.85rem', width: iconOnlyButtons ? '34px' : undefined, height: iconOnlyButtons ? '34px' : undefined, justifyContent: 'center', fontSize: '0.74rem', fontWeight: '700', backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', borderRadius: '10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', transition: 'all 0.15s ease' }}
                       onClick={() => handleSuperAdminRollbackOrder(item)}
-                      title="Acción exclusiva de SuperAdmin: Deshace y borra todo el flujo hasta cortes sin dejar registros">
-                      🚨 Deshacer Orden (SuperAdmin)
+                      title="Deshacer Orden (SuperAdmin)">
+                      <RotateCcw size={15} /> {!iconOnlyButtons && 'Deshacer Orden'}
                     </button>
                   )}
                   {(item.sewing_orders?.status === 'Enviado a Calidad' || item.sewing_orders?.status === 'Validación Calidad') ? (
                     <button className="btn" disabled={receivingCheckId === item.id}
-                      style={{ padding: '0.5rem 1rem', fontSize: '0.75rem', fontWeight: '900', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
-                      onClick={() => handleConfirmReceivedCheck(item)}>
-                      {receivingCheckId === item.id ? 'Confirmando...' : '✓ Dar Check de Recibido'}
+                      style={{ padding: iconOnlyButtons ? '0' : '0.52rem 1.1rem', width: iconOnlyButtons ? '36px' : undefined, height: iconOnlyButtons ? '36px' : undefined, justifyContent: 'center', fontSize: '0.78rem', fontWeight: '800', backgroundColor: '#059669', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)', transition: 'all 0.15s ease' }}
+                      onClick={() => handleConfirmReceivedCheck(item)}
+                      title="Confirmar Recibido">
+                      {receivingCheckId === item.id ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                      {!iconOnlyButtons && (receivingCheckId === item.id ? 'Confirmando...' : 'Confirmar Recibido')}
                     </button>
                   ) : (
                     <>
                       {(item.status === 'Aprobado' || item.status === 'Doblado' || item.status === 'Empacado') && (
                         <button className="btn"
-                          style={{ padding: '0.4rem 0.75rem', fontSize: '0.72rem', fontWeight: '800', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
-                          onClick={() => printLabelsForInspection(item)}>🖨️ Etiquetas</button>
+                          style={{ padding: iconOnlyButtons ? '0' : '0.48rem 0.85rem', width: iconOnlyButtons ? '34px' : undefined, height: iconOnlyButtons ? '34px' : undefined, justifyContent: 'center', fontSize: '0.74rem', fontWeight: '700', backgroundColor: '#f8fafc', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', transition: 'all 0.15s ease' }}
+                          onClick={() => printLabelsForInspection(item)}
+                          title="Imprimir Etiquetas">
+                          <Tag size={15} /> {!iconOnlyButtons && 'Etiquetas'}
+                        </button>
                       )}
                       {(item.status === 'Aprobado' || item.closed_at || item.current_stage === 4) && (
                         <button className="btn"
-                          style={{ padding: '0.4rem 0.75rem', fontSize: '0.72rem', fontWeight: '800', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                          style={{ padding: iconOnlyButtons ? '0' : '0.48rem 0.85rem', width: iconOnlyButtons ? '34px' : undefined, height: iconOnlyButtons ? '34px' : undefined, justifyContent: 'center', fontSize: '0.74rem', fontWeight: '700', backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: '10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', transition: 'all 0.15s ease' }}
                           onClick={() => handlePrintApprovedPdf(item)}
-                          title="Imprimir Acta / Listado PDF de prendas aprobadas (Referencia, Color y Talla)">
-                          <FileText size={14} /> PDF Aprobado
+                          title="Imprimir Acta / Listado PDF de prendas aprobadas">
+                          <FileText size={15} /> {!iconOnlyButtons && 'PDF Aprobado'}
                         </button>
                       )}
                       <button className="btn"
-                        style={{ padding: '0.4rem 0.9rem', fontSize: '0.72rem', fontWeight: '800', backgroundColor: '#80082E', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
-                        onClick={() => openReview(item)}>Revisar</button>
+                        style={{ padding: iconOnlyButtons ? '0' : '0.5rem 1.05rem', width: iconOnlyButtons ? '36px' : undefined, height: iconOnlyButtons ? '36px' : undefined, justifyContent: 'center', fontSize: '0.76rem', fontWeight: '800', backgroundColor: '#80082E', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', boxShadow: '0 2px 8px rgba(128, 8, 46, 0.22)', transition: 'all 0.15s ease' }}
+                        onClick={() => openReview(item)}
+                        title="Revisar Orden">
+                        <Eye size={16} /> {!iconOnlyButtons && 'Revisar'}
+                      </button>
                     </>
                   )}
                   <button className="btn"
                     style={{ 
-                      padding: '0.4rem 0.75rem', 
-                      fontSize: '0.72rem', 
-                      fontWeight: '800', 
-                      backgroundColor: item.status === 'Inhabilitado' ? '#0284c7' : '#64748b', 
-                      color: 'white', 
-                      border: 'none', 
-                      borderRadius: '8px', 
-                      cursor: 'pointer' 
+                      padding: iconOnlyButtons ? '0' : '0.48rem 0.9rem', 
+                      width: iconOnlyButtons ? '34px' : undefined,
+                      height: iconOnlyButtons ? '34px' : undefined,
+                      justifyContent: 'center',
+                      fontSize: '0.74rem', 
+                      fontWeight: '700', 
+                      backgroundColor: ((item.notes || '').includes('[INHABILITADO]') || item.status === 'Inhabilitado') ? '#e0f2fe' : '#f5f3ff', 
+                      color: ((item.notes || '').includes('[INHABILITADO]') || item.status === 'Inhabilitado') ? '#0369a1' : '#6d28d9', 
+                      border: ((item.notes || '').includes('[INHABILITADO]') || item.status === 'Inhabilitado') ? '1px solid #bae6fd' : '1px solid #ddd6fe', 
+                      borderRadius: '10px', 
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      transition: 'all 0.15s ease'
                     }}
                     onClick={() => handleToggleDisableOrder(item)}
-                    title={item.status === 'Inhabilitado' ? "Habilitar esta orden" : "Inhabilitar esta orden de confección del listado general"}
+                    title={((item.notes || '').includes('[INHABILITADO]') || item.status === 'Inhabilitado') ? "Restaurar esta orden a Calidad activa" : "Archivar esta orden y enviarla a Históricos"}
                   >
-                    {item.status === 'Inhabilitado' ? '🔓 Habilitar' : '🚫 Inhabilitar'}
+                    {((item.notes || '').includes('[INHABILITADO]') || item.status === 'Inhabilitado')
+                      ? <><RotateCcw size={15} /> {!iconOnlyButtons && 'Restaurar'}</>
+                      : <><Archive size={15} /> {!iconOnlyButtons && 'Archivar'}</>}
                   </button>
                 </div>
               </div>
             );
-          })}
-          {filtered.length > 10 && (
-            <div style={{ padding: '0.85rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', borderTop: '1px solid var(--border)' }}>
-              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: '600' }}>
-                Mostrando {currentQualityPage * 10 + 1} - {Math.min((currentQualityPage + 1) * 10, filtered.length)} de {filtered.length} inspecciones
+          }))}
+          {(modernView ? filtered.length > 0 : filtered.length > 10) && (
+            <div style={{ padding: '0.9rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: modernView ? 'white' : '#f8fafc', borderTop: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: '600' }}>
+                Mostrando <strong style={{ color: '#0f172a' }}>{currentQualityPage * effectivePageSize + 1} - {Math.min((currentQualityPage + 1) * effectivePageSize, filtered.length)}</strong> de <strong style={{ color: '#0f172a' }}>{filtered.length}</strong> órdenes
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  onClick={() => setQualityPage(p => Math.max(0, p - 1))}
-                  disabled={currentQualityPage === 0}
-                  style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: currentQualityPage === 0 ? '#f1f5f9' : 'white', color: '#334155', cursor: currentQualityPage === 0 ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
-                >
-                  Anterior
-                </button>
-                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155', display: 'flex', alignItems: 'center', padding: '0 0.25rem' }}>
-                  Pág. {currentQualityPage + 1} de {Math.ceil(filtered.length / 10)}
-                </span>
-                <button
-                  onClick={() => setQualityPage(p => Math.min(maxQualityPage, p + 1))}
-                  disabled={(currentQualityPage + 1) * 10 >= filtered.length}
-                  style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: (currentQualityPage + 1) * 10 >= filtered.length ? '#f1f5f9' : 'white', color: '#334155', cursor: (currentQualityPage + 1) * 10 >= filtered.length ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
-                >
-                  Siguiente
-                </button>
-              </div>
+              {modernView ? (
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '0.3rem', alignItems: 'center' }}>
+                    <button
+                      onClick={() => setQualityPage(p => Math.max(0, p - 1))}
+                      disabled={currentQualityPage === 0}
+                      style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: 'white', color: '#334155', cursor: currentQualityPage === 0 ? 'not-allowed' : 'pointer', fontWeight: '700' }}
+                    >
+                      ‹
+                    </button>
+                    {Array.from({ length: Math.min(5, Math.ceil(filtered.length / effectivePageSize)) }).map((_, idx) => {
+                      const totalPages = Math.ceil(filtered.length / effectivePageSize);
+                      const start = Math.max(0, Math.min(currentQualityPage - 2, totalPages - 5));
+                      const pNum = start + idx;
+                      const active = pNum === currentQualityPage;
+                      return (
+                        <button
+                          key={pNum}
+                          onClick={() => setQualityPage(pNum)}
+                          style={{
+                            width: '32px', height: '32px', borderRadius: '8px',
+                            border: active ? 'none' : '1px solid #e2e8f0',
+                            backgroundColor: active ? '#74082a' : 'white',
+                            color: active ? 'white' : '#334155',
+                            fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer'
+                          }}
+                        >
+                          {pNum + 1}
+                        </button>
+                      );
+                    })}
+                    <button
+                      onClick={() => setQualityPage(p => Math.min(maxQualityPage, p + 1))}
+                      disabled={(currentQualityPage + 1) * effectivePageSize >= filtered.length}
+                      style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: 'white', color: '#334155', cursor: (currentQualityPage + 1) * effectivePageSize >= filtered.length ? 'not-allowed' : 'pointer', fontWeight: '700' }}
+                    >
+                      ›
+                    </button>
+                  </div>
+                  <select
+                    value={pageSize}
+                    onChange={e => { setPageSize(Number(e.target.value)); setQualityPage(0); }}
+                    style={{ padding: '0.38rem 0.65rem', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: 'white', fontSize: '0.76rem', fontWeight: '700', color: '#334155', cursor: 'pointer' }}
+                  >
+                    <option value={5}>5 / pág.</option>
+                    <option value={10}>10 / pág.</option>
+                    <option value={20}>20 / pág.</option>
+                    <option value={50}>50 / pág.</option>
+                  </select>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button
+                    onClick={() => setQualityPage(p => Math.max(0, p - 1))}
+                    disabled={currentQualityPage === 0}
+                    style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: currentQualityPage === 0 ? '#f1f5f9' : 'white', color: '#334155', cursor: currentQualityPage === 0 ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
+                  >
+                    Anterior
+                  </button>
+                  <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155', display: 'flex', alignItems: 'center', padding: '0 0.25rem' }}>
+                    Pág. {currentQualityPage + 1} de {Math.ceil(filtered.length / 10)}
+                  </span>
+                  <button
+                    onClick={() => setQualityPage(p => Math.min(maxQualityPage, p + 1))}
+                    disabled={(currentQualityPage + 1) * 10 >= filtered.length}
+                    style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: (currentQualityPage + 1) * 10 >= filtered.length ? '#f1f5f9' : 'white', color: '#334155', cursor: (currentQualityPage + 1) * 10 >= filtered.length ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>

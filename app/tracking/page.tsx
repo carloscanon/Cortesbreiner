@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { syncOrderMovements } from '@/lib/inventory-sync';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import { 
   Package, Truck, CheckCircle, Clock, Search, Filter, 
   MessageSquare, Loader2, Save, Calendar, Scissors,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 
 export default function TrackingPage() {
+  const breiner2 = useBrainer2();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -211,20 +213,28 @@ export default function TrackingPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Trazabilidad General
-          </span>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Layers size={24} />
-            </div>
-            Seguimiento Global
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>Visualización interactiva y control de fases de producción.</p>
+      {breiner2 ? (
+        <BrainerHeroBanner
+          title="Seguimiento Global"
+          subtitle="Visualización interactiva y control de fases de producción"
+          icon={<Layers size={28} />}
+        />
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div>
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Trazabilidad General
+            </span>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Layers size={24} />
+              </div>
+              Seguimiento Global
+            </h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>Visualización interactiva y control de fases de producción.</p>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="card" style={{ padding: '0' }}>
         <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', gap: '1rem', backgroundColor: '#f8fafc' }}>

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
+import BrainerHeroBanner from '@/components/BrainerHeroBanner';
 import { useSearchParams } from 'next/navigation';
 import {
   ArrowUpRight,
@@ -33,6 +34,7 @@ import {
   Loader2,
   Bell,
   MessageSquare,
+  ShoppingBag,
   Send,
   Search,
   FileText
@@ -49,10 +51,13 @@ import {
   Pie,
   Cell,
   LineChart,
-  Line
+  Line,
+  AreaChart,
+  Area
 } from 'recharts';
 
 const COLORS = ['#80082E', '#D81B60', '#a8325c', '#5c0621'];
+const BREINER2_COLORS = ['#74082a', '#2563eb', '#10b981', '#f59e0b', '#7c3aed', '#ec4899'];
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string; border: string }> = {
   Planeada:  { label: 'Planeada',   bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' },
@@ -93,44 +98,56 @@ function StatCard({
       onMouseLeave={() => setHovered(false)}
       className="card stat-card"
       style={{
-        backgroundColor: primary ? 'var(--primary)' : 'white',
+        position: 'relative',
+        overflow: 'hidden',
+        background: primary
+          ? 'linear-gradient(135deg, #74082a 0%, #9f1239 100%)'
+          : 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+        border: primary ? '2px solid #9f1239' : '1.5px solid #cbd5e1',
         color: primary ? 'white' : 'inherit',
         cursor: onClick ? 'pointer' : 'default',
         transform: hovered && onClick ? 'translateY(-3px)' : 'translateY(0)',
         boxShadow: hovered && onClick
           ? primary
             ? '0 20px 40px -10px rgba(128,8,46,0.4)'
-            : '0 12px 28px -6px rgba(0,0,0,0.12)'
-          : '0 1px 3px rgba(0,0,0,0.06)',
+            : '0 12px 28px -6px rgba(15,23,42,0.12)'
+          : '0 4px 14px rgba(15,23,42,0.05)',
         transition: 'transform 0.2s ease, box-shadow 0.2s ease',
         userSelect: 'none',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
         <div>
-          <span style={{ fontSize: '0.8rem', opacity: primary ? 0.85 : 1, fontWeight: '700', color: primary ? 'rgba(255,255,255,0.85)' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <span style={{ fontSize: '0.8rem', opacity: primary ? 0.9 : 1, fontWeight: '700', color: primary ? 'rgba(255,255,255,0.9)' : '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {label}
           </span>
           <div style={{ fontSize: '2.2rem', fontWeight: '950', lineHeight: 1.1, margin: '0.4rem 0 0.5rem' }}>
             {value}
           </div>
-          <div style={{ fontSize: '0.75rem', opacity: 0.75, fontWeight: '600' }}>{sub}</div>
+          <div style={{ fontSize: '0.75rem', opacity: 0.8, fontWeight: '600' }}>{sub}</div>
         </div>
         <div style={{
-          width: '44px', height: '44px', borderRadius: '12px',
-          backgroundColor: primary ? 'rgba(255,255,255,0.15)' : '#f1f5f9',
+          width: '54px', height: '54px', borderRadius: '16px',
+          backgroundColor: primary ? 'rgba(255,255,255,0.18)' : '#fdf2f4',
+          border: primary ? '1.5px solid rgba(255,255,255,0.28)' : '1.5px solid #fbcfe8',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          color: primary ? 'white' : 'var(--primary)',
+          color: primary ? 'white' : '#74082a',
+          boxShadow: primary ? '0 4px 12px rgba(0,0,0,0.15)' : '0 4px 10px rgba(116,8,42,0.12)',
+          flexShrink: 0
         }}>
           {icon}
         </div>
       </div>
       {onClick && (
-        <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', opacity: 0.8, fontWeight: '700' }}>
+        <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', opacity: 0.85, fontWeight: '700', position: 'relative', zIndex: 1 }}>
           <ChevronRight size={13} />
           <span>Ver detalle</span>
         </div>
       )}
+      <SparklineWave
+        color={primary ? '#ffffff' : '#74082a'}
+        path="M0,24 Q20,20 38,14 T70,15 T100,5"
+      />
     </div>
   );
 }
@@ -354,11 +371,22 @@ export default function Dashboard() {
   const [expandedWorkshopId, setExpandedWorkshopId] = useState<string | null>(null);
   // IDs de talleres leídos directamente de auth.getUser() (siempre frescos)
   const [authWorkshopIds, setAuthWorkshopIds] = useState<string[]>([]);
-  const [adminTab, setAdminTab] = useState<'overview' | 'comparison' | 'workshop_consolidation'>('overview');
+  const [adminTab, setAdminTab] = useState<'overview' | 'comparison' | 'workshop_consolidation' | 'fabric_report'>('overview');
   const [compProductId, setCompProductId] = useState<string>('all');
   const [compStartDate, setCompStartDate] = useState<string>('');
   const [compEndDate, setCompEndDate] = useState<string>('');
   const [compPage, setCompPage] = useState<number>(1);
+  const [reportProductId, setReportProductId] = useState<string>('all');
+  const [reportProductSearch, setReportProductSearch] = useState<string>('');
+  const [reportColorId, setReportColorId] = useState<string>('all');
+  const [reportOrderFilter, setReportOrderFilter] = useState<string>('all');
+  const [reportStartDate, setReportStartDate] = useState<string>('');
+  const [reportEndDate, setReportEndDate] = useState<string>('');
+  const [reportGarments, setReportGarments] = useState<any[]>([]);
+  const [reportExtraOrders, setReportExtraOrders] = useState<any[]>([]);
+  const [reportQualityStats, setReportQualityStats] = useState<{ inspected: number; approved: number; rejected: number }>({ inspected: 0, approved: 0, rejected: 0 });
+  const [reportLoading, setReportLoading] = useState<boolean>(false);
+  const [warehousesList, setWarehousesList] = useState<any[]>([]);
   const [showSatelliteHelp, setShowSatelliteHelp] = useState<boolean>(false);
 
   // Workshop Alerts / Comunicados
@@ -403,6 +431,20 @@ export default function Dashboard() {
 
   // Next-Gen Executive Dashboard states
   const [darkMode, setDarkMode] = useState<boolean>(false);
+  const [breiner2, setBreiner2] = useState<boolean>(false);
+  const [chartMode, setChartMode] = useState<'bar' | 'area'>('bar');
+  const [monthlySalesTotal, setMonthlySalesTotal] = useState<number>(0);
+  const [monthlySalesCount, setMonthlySalesCount] = useState<number>(0);
+  const [dailySalesChart, setDailySalesChart] = useState<Array<{ day: string; total: number; tickets: number }>>([]);
+
+  useEffect(() => {
+    supabase.from('company_params').select('value').eq('name', 'quality_modern_view').maybeSingle().then(({ data }) => {
+      setBreiner2(data?.value === 'true');
+    });
+    const onSwitchChange = (e: Event) => setBreiner2(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener('quality-modern-view-changed', onSwitchChange);
+    return () => window.removeEventListener('quality-modern-view-changed', onSwitchChange);
+  }, []);
   const [crossFilterTaller, setCrossFilterTaller] = useState<string>('all');
   const [crossFilterProducto, setCrossFilterProducto] = useState<string>('all');
   const [drillDownTaller, setDrillDownTaller] = useState<any>(null);
@@ -486,16 +528,10 @@ export default function Dashboard() {
           return allData;
         };
 
-        const { data: sewingOrdersDataRes, error: soErr } = await supabase
-          .from('sewing_orders')
-          .select('*, products(*), sewing_order_sizes(*, sizes(*))')
-          .order('created_at', { ascending: false })
-          .limit(1000);
-
-        if (soErr) console.error('Error loading sewing_orders:', soErr);
-        const sewingOrdersList = sewingOrdersDataRes || [];
-
+        const monthStartIso = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+        const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86400000).toISOString();
         const [
+          sewingOrdersRes,
           res1,
           res2,
           res3,
@@ -509,30 +545,96 @@ export default function Dashboard() {
           res11,
           res12,
           fabricsData,
-          companyParamsData
+          companyParamsData,
+          monthlySalesRes
         ] = await Promise.all([
-          supabase.from('orders').select('*, fabrics(nombre_tela), workshops(nombre_taller, responsable), cuts(*, cut_sizes(*))').order('created_at', { ascending: false }).limit(1000),
+          supabase.from('sewing_orders').select('id, confeccion_code, product_id, parent_order_id, workshop_id, status, cantidad_planeada, cantidad_confeccionada, created_at').order('created_at', { ascending: false }).limit(1000),
+          supabase.from('orders').select('*, fabrics(*), workshops(nombre_taller, responsable), cuts(*, cut_sizes(*))').order('created_at', { ascending: false }).limit(500),
           supabase.from('workshops').select('*'),
-          supabase.from('quality_inspections').select('*, sewing_orders(*, workshops(*))').limit(250).order('created_at', { ascending: false }),
+          supabase.from('quality_inspections').select('id, order_id, sewing_order_id, status, items_inspected, items_approved, items_rejected, valor_pagar, pago_status, created_at, sewing_orders(id, confeccion_code, workshop_id, workshops(nombre_taller))').limit(200).order('created_at', { ascending: false }),
           supabase.from('base_costs').select('*'),
           supabase.from('sizes').select('*').order('orden_visual', { ascending: true }),
           supabase.from('colors').select('*'),
-          supabase.from('products').select('*').order('created_at', { ascending: false }).limit(500),
-          supabase.from('product_accessories').select('*, accessories(nombre, unidad_medida), products(nombre_producto)').limit(500),
+          supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url').order('nombre_producto', { ascending: true }).range(0, 999),
+          supabase.from('product_accessories').select('*, accessories(*), products(nombre_producto)').limit(300),
           supabase.from('categories').select('*'),
           supabase.from('workshop_rates').select('*'),
-          supabase.from('sewing_assignments').select('*').limit(500),
+          supabase.from('sewing_assignments').select('*').limit(300),
           supabase.from('workshop_special_costs').select('*'),
           supabase.from('fabrics').select('*'),
-          supabase.from('company_params').select('*')
+          supabase.from('company_params').select('*'),
+          supabase.from('pos_sales').select('total, created_at').gte('created_at', thirtyDaysAgoIso).neq('estado', 'anulada').order('created_at', { ascending: false }).limit(2000)
         ]);
-        const ordersData = res1.data;
+        // Cargar productos adicionales si hay >1000 y bodegas
+        let allProdsCombined = pData.data || [];
+        if (allProdsCombined.length === 1000) {
+          const { data: pPage2 } = await supabase
+            .from('products')
+            .select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url')
+            .order('nombre_producto', { ascending: true })
+            .range(1000, 1999);
+          if (pPage2 && pPage2.length > 0) allProdsCombined = [...allProdsCombined, ...pPage2];
+        }
+        supabase.from('warehouses').select('id, name, nombre').then(({ data: wh }) => {
+          if (wh) setWarehousesList(wh);
+        });
+        const mSales = monthlySalesRes.data || [];
+        const currentMonthSales = mSales.filter((row: any) => row.created_at >= monthStartIso);
+        setMonthlySalesCount(currentMonthSales.length);
+        setMonthlySalesTotal(currentMonthSales.reduce((s: number, row: any) => s + (Number(row.total) || 0), 0));
+        const byDay: Record<string, { day: string; iso: string; total: number; tickets: number }> = {};
+        mSales.forEach((row: any) => {
+          const iso = String(row.created_at || '').slice(0, 10);
+          if (!iso) return;
+          const parts = iso.split('-');
+          const label = parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso;
+          if (!byDay[iso]) byDay[iso] = { day: label, iso, total: 0, tickets: 0 };
+          byDay[iso].total += Number(row.total) || 0;
+          byDay[iso].tickets += 1;
+        });
+        setDailySalesChart(
+          Object.values(byDay)
+            .sort((a, b) => a.iso.localeCompare(b.iso))
+            .map(({ day, total, tickets }) => ({ day, total: Math.round(total), tickets }))
+        );
+        if (sewingOrdersRes.error) console.error('Error loading sewing_orders:', sewingOrdersRes.error);
+        let sewingOrdersList: any[] = sewingOrdersRes.data || [];
+        let ordersData: any[] = res1.data || [];
         const workshopsData = res2.data;
-        const inspectionsData = res3.data;
+        let inspectionsData: any[] = res3.data || [];
+
+        // Si el usuario es Taller, garantizar carga 100% completa de TODAS las órdenes de sus talleres sin depender de límites globales
+        if (parsedWorkshopIds.length > 0) {
+          const { data: wsSpecificSo } = await supabase
+            .from('sewing_orders')
+            .select('id, confeccion_code, product_id, parent_order_id, workshop_id, status, cantidad_planeada, cantidad_confeccionada, tarifa_especial, empaque, lavanderia, workshop_notes, created_at')
+            .in('workshop_id', parsedWorkshopIds)
+            .order('created_at', { ascending: false })
+            .limit(1000);
+          if (wsSpecificSo && wsSpecificSo.length > 0) {
+            const seenSoIds = new Set(wsSpecificSo.map((x: any) => String(x.id)));
+            sewingOrdersList = [
+              ...wsSpecificSo,
+              ...sewingOrdersList.filter((x: any) => !seenSoIds.has(String(x.id)))
+            ];
+            const neededParentIds = Array.from(new Set(wsSpecificSo.map((x: any) => x.parent_order_id).filter(Boolean)));
+            const existingOrderIds = new Set(ordersData.map((o: any) => String(o.id)));
+            const missingParentIds = neededParentIds.filter((id: any) => !existingOrderIds.has(String(id)));
+            if (missingParentIds.length > 0) {
+              const { data: missingOrders } = await supabase
+                .from('orders')
+                .select('*, fabrics(*), workshops(nombre_taller, responsable), cuts(*, cut_sizes(*))')
+                .in('id', missingParentIds.slice(0, 200));
+              if (missingOrders && missingOrders.length > 0) {
+                ordersData = [...ordersData, ...missingOrders];
+              }
+            }
+          }
+        }
         const baseCostsData = res4.data;
         const sData = res5.data;
         const cData = res6.data;
-        const productsList = pData.data;
+        const productsList = allProdsCombined;
         const accessoriesList = paData.data;
         const catsData = res9.data;
         const ratesData = res10.data;
@@ -548,7 +650,7 @@ export default function Dashboard() {
           }
         });
 
-        if (ordersData) setOrders(ordersData);
+        if (ordersData) setOrders(ordersData as any);
         if (workshopsData) setWorkshops(workshopsData);
         if (inspectionsData) setInspections(inspectionsData);
         if (baseCostsData) setBaseCosts(baseCostsData);
@@ -573,6 +675,96 @@ export default function Dashboard() {
     };
     fetchData();
   }, []);
+
+  // Carga profunda de órdenes, cortes e inventario terminado al escoger una prenda en Informe Prenda / Tela
+  useEffect(() => {
+    if (adminTab !== 'fabric_report' || reportProductId === 'all') {
+      setReportGarments([]);
+      setReportExtraOrders([]);
+      setReportQualityStats({ inspected: 0, approved: 0, rejected: 0 });
+      return;
+    }
+    const prod = productsList.find(p => String(p.id) === String(reportProductId));
+    let cancelled = false;
+    (async () => {
+      setReportLoading(true);
+      try {
+        // 1. Buscar todos los cortes de esa referencia (sin límite de las últimas 500 órdenes)
+        const { data: prodCuts } = await supabase
+          .from('cuts')
+          .select('order_id')
+          .eq('product_id', reportProductId);
+        const orderIds = Array.from(new Set((prodCuts || []).map((c: any) => c.order_id).filter(Boolean)));
+        if (orderIds.length > 0) {
+          const { data: fullOrders } = await supabase
+            .from('orders')
+            .select('*, fabrics(*), workshops(nombre_taller, responsable), cuts(*, cut_sizes(*))')
+            .in('id', orderIds.slice(0, 150));
+          if (!cancelled && fullOrders) {
+            // También traer órdenes compuestas hermanas por parent_primary_code / internal_code base
+            const baseCodes = new Set<string>();
+            fullOrders.forEach((o: any) => {
+              const b = String(o.parent_primary_code || o.internal_code || '').replace(/^(CMP-P-|CMP-S-[^-]+-|CMP-S-|CMP-|OC-)/, '').split('-S')[0];
+              if (b && String(o.internal_code || '').startsWith('CMP')) baseCodes.add(b);
+            });
+            let combined = [...fullOrders];
+            if (baseCodes.size > 0) {
+              const firstBase = Array.from(baseCodes)[0];
+              const { data: compSibs } = await supabase
+                .from('orders')
+                .select('*, fabrics(*), workshops(nombre_taller, responsable), cuts(*, cut_sizes(*))')
+                .ilike('internal_code', `%${firstBase}%`)
+                .limit(50);
+              if (compSibs) {
+                const seen = new Set(combined.map(x => x.id));
+                compSibs.forEach(s => { if (!seen.has(s.id)) combined.push(s); });
+              }
+            }
+            setReportExtraOrders(combined);
+          }
+        } else if (!cancelled) {
+          setReportExtraOrders([]);
+        }
+
+        // 2. Buscar inventario real en individual_garments (por product_id o reference_name)
+        const refName = prod?.nombre_producto || '';
+        const { data: garmentsByProd } = await supabase
+          .from('individual_garments')
+          .select('id, status, color_name, color_id, size_code, warehouse_id, order_id, reference_name, product_id')
+          .or(refName ? `product_id.eq.${reportProductId},reference_name.ilike.%${refName}%` : `product_id.eq.${reportProductId}`)
+          .limit(3000);
+        if (!cancelled) {
+          setReportGarments(garmentsByProd || []);
+        }
+
+        // 3. Consultar recibidas/aprobadas reales en Calidad para esta referencia
+        const { data: prodSewing } = await supabase
+          .from('sewing_orders')
+          .select('id')
+          .eq('product_id', reportProductId);
+        const psIds = (prodSewing || []).map((s: any) => s.id);
+        if (psIds.length > 0) {
+          const { data: qInsps } = await supabase
+            .from('quality_inspections')
+            .select('items_inspected, items_approved, items_rejected')
+            .in('sewing_order_id', psIds);
+          if (!cancelled) {
+            const inspected = (qInsps || []).reduce((a: number, r: any) => a + Number(r.items_inspected || 0), 0);
+            const approved = (qInsps || []).reduce((a: number, r: any) => a + Number(r.items_approved || 0), 0);
+            const rejected = (qInsps || []).reduce((a: number, r: any) => a + Number(r.items_rejected || 0), 0);
+            setReportQualityStats({ inspected, approved, rejected });
+          }
+        } else if (!cancelled) {
+          setReportQualityStats({ inspected: 0, approved: 0, rejected: 0 });
+        }
+      } catch (e) {
+        console.error('Error loading deep report data:', e);
+      } finally {
+        if (!cancelled) setReportLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [adminTab, reportProductId, productsList]);
 
   // Initialize/Fetch workshop Chat Room
   const initWorkshopChatRoom = async (workshopId: string, workshopName: string) => {
@@ -767,6 +959,13 @@ export default function Dashboard() {
             cantidad_confeccionada: 0,
             status: 'En Confección'
           }, { onConflict: 'confeccion_code' });
+        if (error) throw error;
+      } else if (so.id) {
+        const { error } = await supabase
+          .from('sewing_orders')
+          .update({ status: 'En Confección' })
+          .eq('id', so.id);
+
         if (error) throw error;
       } else {
         const { error } = await supabase
@@ -1101,11 +1300,12 @@ export default function Dashboard() {
       ? authWorkshopIds
       : (profile?.workshop_id || '').split(',').map((id: string) => id.trim()).filter(Boolean);
 
-    // 2. Encontrar talleres que coincidan por ID o por nombre/responsable
+    // 2. Encontrar talleres que coincidan por ID o por nombre/responsable (normalizando guiones y espacios)
+    const normStr = (s: any) => String(s || '').toLowerCase().replace(/[-_\s]+/g, ' ').trim();
     const associatedWorkshops = workshops.filter(w => {
       const byId = userWorkshopIds.includes(String(w.id));
-      const byName = (w.nombre_taller || '').toLowerCase().trim() === (profile?.full_name || '').toLowerCase().trim() ||
-                     (w.responsable || '').toLowerCase().trim() === (profile?.full_name || '').toLowerCase().trim();
+      const pName = normStr(profile?.full_name);
+      const byName = Boolean(pName) && (normStr(w.nombre_taller) === pName || normStr(w.responsable) === pName);
       return byId || byName;
     });
 
@@ -3559,8 +3759,18 @@ export default function Dashboard() {
                   });
                 });
 
-                // Ordenar por fecha más reciente primero
+                // Priorizar órdenes pendientes / activas arriba del todo, luego por fecha más reciente
+                const statusPriority = (st: string) => {
+                  if (st === 'Enviado a Taller') return 0;
+                  if (st === 'En Confección') return 1;
+                  if (st === 'Devuelta por Taller') return 2;
+                  if (st === 'Enviado a Calidad') return 3;
+                  return 4;
+                };
                 pendingConfecciones.sort((a: any, b: any) => {
+                  const pa = statusPriority(a.status);
+                  const pb = statusPriority(b.status);
+                  if (pa !== pb) return pa - pb;
                   const da = new Date(a.createdAt).getTime() || 0;
                   const db = new Date(b.createdAt).getTime() || 0;
                   return db - da;
@@ -3616,7 +3826,12 @@ export default function Dashboard() {
                                     textDecoration: 'underline' 
                                   }}
                                 >
-                                  {confeccionCode}
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                                    <span>{confeccionCode}</span>
+                                    <span style={{ fontSize: '0.72rem', fontWeight: '700', color: '#475569', textDecoration: 'none' }}>
+                                      {productsList.find(p => String(p.id) === String(sewingOrder?.product_id))?.nombre_producto || 'Prenda'}
+                                    </span>
+                                  </div>
                                 </td>
                                 <td style={{ padding: '1rem 1rem', fontWeight: '700', color: '#1e293b' }}>
                                   <span style={{ padding: '0.2rem 0.5rem', borderRadius: '6px', backgroundColor: '#f1f5f9', fontSize: '0.75rem', fontWeight: '800', color: '#475569' }}>
@@ -3651,7 +3866,14 @@ export default function Dashboard() {
 
                                     {status === 'Enviado a Taller' && (
                                       <button
-                                        onClick={() => handleConfirmReceiptInWorkshop({ id, confeccion_code: confeccionCode })}
+                                        onClick={() => handleConfirmReceiptInWorkshop({
+                                          id,
+                                          confeccion_code: confeccionCode,
+                                          parent_order_id: order?.id || sewingOrder?.parent_order_id,
+                                          workshop_id: workshop?.id || sewingOrder?.workshop_id,
+                                          product_id: sewingOrder?.product_id,
+                                          cantidad_planeada: planeadas
+                                        })}
                                         style={{ backgroundColor: '#3b82f6', color: 'white', border: 'none', padding: '0.35rem 0.6rem', borderRadius: '6px', fontSize: '0.7rem', fontWeight: '800', cursor: 'pointer' }}
                                       >
                                         📥 Recibir Cuts
@@ -4272,6 +4494,12 @@ export default function Dashboard() {
         }
 
         return true;
+      }).sort((a: any, b: any) => {
+        const prio = (st: string) => (st === 'Enviado a Taller' ? 0 : st === 'En Confección' ? 1 : st === 'Devuelta por Taller' ? 2 : 3);
+        const pa = prio(a.status);
+        const pb = prio(b.status);
+        if (pa !== pb) return pa - pb;
+        return (new Date(b.created_at || 0).getTime() || 0) - (new Date(a.created_at || 0).getTime() || 0);
       });
 
       // Paginated slice (15 per page)
@@ -5522,19 +5750,52 @@ export default function Dashboard() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', paddingBottom: '4rem' }}>
 
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ marginBottom: '0.25rem' }}>Panel de Control</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-            Planifica, prioriza y gestiona las órdenes de corte con facilidad.
-          </p>
+      {!breiner2 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h1 style={{ marginBottom: '0.25rem' }}>Panel de Control</h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+              Planifica, prioriza y gestiona las órdenes de corte con facilidad.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '1rem' }}>
+            <Link href="/orders" className="btn btn-primary" style={{ textDecoration: 'none' }}>
+              <Plus size={18} /> Nueva Orden
+            </Link>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: '1rem' }}>
-          <Link href="/orders" className="btn btn-primary" style={{ textDecoration: 'none' }}>
-            <Plus size={18} /> Nueva Orden
-          </Link>
-        </div>
-      </div>
+      )}
+
+      {breiner2 && (
+        <BrainerHeroBanner
+          title="Panel de Control"
+          subtitle="Resumen ejecutivo de producción, calidad y ventas en tiempo real"
+          icon={<BarChart2 size={28} />}
+          actions={
+            <>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.42rem 0.85rem', borderRadius: '999px', backgroundColor: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.28)', color: 'white', fontSize: '0.74rem', fontWeight: '800' }}>
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#34d399' }} />
+                ERP Conectado
+              </span>
+              <button
+                onClick={() => setDarkMode(!darkMode)}
+                style={{
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '10px',
+                  border: 'none',
+                  fontSize: '0.76rem',
+                  fontWeight: '700',
+                  backgroundColor: 'white',
+                  color: '#0f172a',
+                  cursor: 'pointer'
+                }}
+              >
+                {darkMode ? '☀️ Claro' : '🌙 Oscuro'}
+              </button>
+            </>
+          }
+        />
+      )}
 
       {/* Selector de Pestañas Premium */}
       <div className="tabs-scrollable-container" style={{ borderBottom: '2px solid var(--border)', marginTop: '-0.5rem' }}>
@@ -5582,6 +5843,21 @@ export default function Dashboard() {
           }}
         >
           <Factory size={16} /> Consolidado de Talleres
+        </button>
+        <button
+          onClick={() => setAdminTab('fabric_report')}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '0.5rem',
+            padding: '0.65rem 1.25rem', borderRadius: '10px',
+            border: 'none', cursor: 'pointer',
+            fontSize: '0.85rem', fontWeight: '800',
+            backgroundColor: adminTab === 'fabric_report' ? 'var(--primary)' : 'transparent',
+            color: adminTab === 'fabric_report' ? 'white' : 'var(--text-muted)',
+            transition: 'all 0.15s ease',
+            boxShadow: adminTab === 'fabric_report' ? '0 2px 8px rgba(99,102,241,0.25)' : 'none',
+          }}
+        >
+          <Layers size={16} /> Informe Prenda / Tela
         </button>
       </div>
 
@@ -5642,36 +5918,204 @@ export default function Dashboard() {
 
             const calculatedEfficiency = total > 0 ? Math.round((cortadas.length / total) * 100) : 0;
 
+            const totalApprovedItems = inspections.reduce((sum, i) => sum + (Number(i.items_approved) || 0), 0);
+            const approvalRatePct = totalInspectedItems > 0 ? ((totalApprovedItems / totalInspectedItems) * 100).toFixed(1) : '100.0';
+            const realPayoutTotal = inspections.reduce((sum, i) => sum + (Number(i.valor_pagar) || 0), 0) || realApprovedPayout;
+
+            let totalPlannedUnits = 0;
+            let totalSewnUnits = 0;
+            const workshopMap: Record<string, { name: string; planeado: number; confeccionado: number }> = {};
+            sewingOrdersList.forEach((so: any) => {
+              const sosPlanned = (so.sewing_order_sizes || []).reduce((s: number, sz: any) => s + (Number(sz.cantidad_planeada) || 0), 0) || Number(so.cantidad_planeada) || 0;
+              const rawSewn = (so.sewing_order_sizes || []).reduce((s: number, sz: any) => s + (Number(sz.cantidad_confeccionada) || 0), 0) || Number(so.cantidad_confeccionada) || 0;
+              const isCompletedSo = ['Terminada', 'En Calidad', 'Validación Calidad', 'Aprobada', 'Entregada'].includes(String(so.status || ''));
+              const sosSewn = rawSewn > 0 ? rawSewn : (isCompletedSo ? sosPlanned : 0);
+              totalPlannedUnits += sosPlanned;
+              totalSewnUnits += sosSewn;
+              const wObj = workshops.find((w: any) => String(w.id) === String(so.workshop_id));
+              const wName = wObj?.nombre_taller || 'Sin Taller';
+              if (!workshopMap[wName]) workshopMap[wName] = { name: wName.length > 16 ? wName.slice(0, 15) + '…' : wName, planeado: 0, confeccionado: 0 };
+              workshopMap[wName].planeado += sosPlanned;
+              workshopMap[wName].confeccionado += sosSewn;
+            });
+            const sewingCompletionPct = totalPlannedUnits > 0 ? Math.round((totalSewnUnits / totalPlannedUnits) * 100) : 0;
+            const topWorkshopsChart = Object.values(workshopMap).sort((a, b) => b.planeado - a.planeado).slice(0, 6);
+
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', backgroundColor: theme.bg, color: theme.text, transition: 'all 0.3s ease' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: breiner2 ? '1.25rem' : '2rem', backgroundColor: theme.bg, color: theme.text, transition: 'all 0.3s ease' }}>
                 
-                {/* 1. Switch de Modo Oscuro en Cabecera de Módulo */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.cardBg, padding: '1rem 1.5rem', borderRadius: '14px', border: `1px solid ${theme.border}` }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981', animation: 'pulse 1.5s infinite' }}></div>
-                    <span style={{ fontSize: '0.8rem', fontWeight: '800', color: theme.textMuted }}>ERP Central Conectado en Tiempo Real</span>
+                {/* 1. Barra completa (solo vista clásica) */}
+                {!breiner2 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.cardBg, padding: '1rem 1.5rem', borderRadius: '14px', border: `1px solid ${theme.border}` }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981', animation: 'pulse 1.5s infinite' }}></div>
+                      <span style={{ fontSize: '0.8rem', fontWeight: '800', color: theme.textMuted }}>ERP Central Conectado en Tiempo Real</span>
+                    </div>
+                    <button
+                      onClick={() => setDarkMode(!darkMode)}
+                      style={{
+                        padding: '0.45rem 1rem',
+                        borderRadius: '8px',
+                        border: `1.5px solid ${theme.border}`,
+                        fontSize: '0.75rem',
+                        fontWeight: '800',
+                        backgroundColor: theme.cardBg,
+                        color: theme.text,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.35rem'
+                      }}
+                    >
+                      {darkMode ? '☀️ Modo Claro' : '🌙 Modo Oscuro'}
+                    </button>
                   </div>
-                  <button
-                    onClick={() => setDarkMode(!darkMode)}
-                    style={{
-                      padding: '0.45rem 1rem',
-                      borderRadius: '8px',
-                      border: `1.5px solid ${theme.border}`,
-                      fontSize: '0.75rem',
-                      fontWeight: '800',
-                      backgroundColor: theme.cardBg,
-                      color: theme.text,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
-                  >
-                    {darkMode ? '☀️ Modo Claro' : '🌙 Modo Oscuro'}
-                  </button>
-                </div>
+                )}
 
                 {/* 2. Stat Cards con Sparklines Premium */}
+                {breiner2 ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))', gap: '1.05rem' }}>
+                    {/* Card 1: Órdenes en Planta */}
+                    <div className="card" style={{ padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <p style={{ fontSize: '0.74rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Órdenes en Planta</p>
+                            <span style={{ fontSize: '0.66rem', fontWeight: '800', padding: '0.1rem 0.45rem', borderRadius: '999px', backgroundColor: '#dbeafe', color: '#1d4ed8' }}>Activas</span>
+                          </div>
+                          <h3 style={{ fontSize: '2.45rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', letterSpacing: '-0.03em', lineHeight: 1 }}>{loading ? '…' : total}</h3>
+                        </div>
+                        <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #93c5fd', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(37, 99, 235, 0.16)' }}>
+                          <Scissors size={28} strokeWidth={2.2} />
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', height: '7px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.7)', gap: '2px' }}>
+                        <div style={{ width: `${total > 0 ? (pendientes.length / total) * 100 : 0}%`, backgroundColor: '#3b82f6' }} />
+                        <div style={{ width: `${total > 0 ? (enProceso.length / total) * 100 : 0}%`, backgroundColor: '#f59e0b' }} />
+                        <div style={{ width: `${total > 0 ? (cortadas.length / total) * 100 : 0}%`, backgroundColor: '#10b981' }} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(147, 197, 253, 0.45)' }}>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Pendientes</div><div style={{ fontSize: '0.92rem', fontWeight: '900', color: '#1d4ed8' }}>{pendientes.length}</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Proceso</div><div style={{ fontSize: '0.92rem', fontWeight: '900', color: '#d97706' }}>{enProceso.length}</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Cortadas</div><div style={{ fontSize: '0.92rem', fontWeight: '900', color: '#059669' }}>{cortadas.length}</div></div>
+                      </div>
+                    </div>
+
+                    {/* Card 2: Avance Confección */}
+                    <div className="card" style={{ padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <p style={{ fontSize: '0.74rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Avance Confección</p>
+                            <span style={{ fontSize: '0.66rem', fontWeight: '800', padding: '0.1rem 0.45rem', borderRadius: '999px', backgroundColor: '#fef3c7', color: '#b45309' }}>{sewingOrdersList.length} lotes</span>
+                          </div>
+                          <h3 style={{ fontSize: '2.45rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', letterSpacing: '-0.03em', lineHeight: 1 }}>{loading ? '…' : `${sewingCompletionPct}%`}</h3>
+                        </div>
+                        <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #fbbf24', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(217, 119, 6, 0.16)' }}>
+                          <TrendingUp size={28} strokeWidth={2.2} />
+                        </div>
+                      </div>
+                      <div style={{ height: '7px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.75)' }}>
+                        <div style={{ width: `${Math.min(100, sewingCompletionPct)}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b, #d97706)', borderRadius: '999px' }} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(251, 191, 36, 0.45)' }}>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Planeadas</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#0f172a' }}>{totalPlannedUnits.toLocaleString('es-CO')}</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Hechas</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#059669' }}>{totalSewnUnits.toLocaleString('es-CO')}</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Pendiente</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#b45309' }}>{Math.max(0, totalPlannedUnits - totalSewnUnits).toLocaleString('es-CO')}</div></div>
+                      </div>
+                    </div>
+
+                    {/* Card 3: Aprobación Calidad */}
+                    <div className="card" style={{ padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <p style={{ fontSize: '0.74rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Control de Calidad</p>
+                            <span style={{ fontSize: '0.66rem', fontWeight: '800', padding: '0.1rem 0.45rem', borderRadius: '999px', backgroundColor: '#ffe4e6', color: '#be123c' }}>{inspections.length} insp.</span>
+                          </div>
+                          <h3 style={{ fontSize: '2.45rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', letterSpacing: '-0.03em', lineHeight: 1 }}>{loading ? '…' : `${approvalRatePct}%`}</h3>
+                        </div>
+                        <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #fda4af', color: '#e11d48', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(225, 29, 72, 0.16)' }}>
+                          <CheckCircle2 size={28} strokeWidth={2.2} />
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', height: '7px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.75)', gap: '2px' }}>
+                        <div style={{ width: `${Number(approvalRatePct)}%`, backgroundColor: '#10b981' }} />
+                        <div style={{ width: `${Math.max(0, 100 - Number(approvalRatePct))}%`, backgroundColor: '#ef4444' }} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(253, 164, 175, 0.5)' }}>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Inspecc.</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#0f172a' }}>{totalInspectedItems.toLocaleString('es-CO')}</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Aprobadas</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#059669' }}>{totalApprovedItems.toLocaleString('es-CO')}</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Rechazadas</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#dc2626' }}>{totalRejectedItems.toLocaleString('es-CO')}</div></div>
+                      </div>
+                    </div>
+
+                    {/* Card 4: Valor Liquidado y Bodega */}
+                    <div className="card" style={{ padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <p style={{ fontSize: '0.74rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Valor Liquidado</p>
+                            <span style={{ fontSize: '0.66rem', fontWeight: '800', padding: '0.1rem 0.45rem', borderRadius: '999px', backgroundColor: '#dcfce7', color: '#15803d' }}>COP</span>
+                          </div>
+                          <h3 style={{ fontSize: '2.05rem', fontWeight: '950', margin: '0.3rem 0 0', color: '#0f172a', letterSpacing: '-0.03em', lineHeight: 1.05, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{loading ? '…' : `$${Math.round(realPayoutTotal).toLocaleString('es-CO')}`}</h3>
+                        </div>
+                        <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #86efac', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(22, 163, 74, 0.16)' }}>
+                          <DollarSign size={28} strokeWidth={2.2} />
+                        </div>
+                      </div>
+                      <div style={{ height: '7px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.75)' }}>
+                        <div style={{ width: `${totalFabricStockMetres > 0 ? Math.min(100, Math.round((totalMetresConsumed / (totalFabricStockMetres + totalMetresConsumed)) * 100)) : 50}%`, height: '100%', background: 'linear-gradient(90deg, #10b981, #059669)', borderRadius: '999px' }} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(134, 239, 172, 0.5)' }}>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Tela en Bodega</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#059669' }}>{Math.round(totalFabricStockMetres).toLocaleString('es-CO')} m</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Tela Consumida</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#0f172a' }}>{Math.round(totalMetresConsumed).toLocaleString('es-CO')} m</div></div>
+                      </div>
+                    </div>
+
+                    {/* Card 5: Ventas del Mes */}
+                    <div className="card" style={{ padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <p style={{ fontSize: '0.74rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Ventas del Mes</p>
+                            <span style={{ fontSize: '0.66rem', fontWeight: '800', padding: '0.1rem 0.45rem', borderRadius: '999px', backgroundColor: '#f3e8ff', color: '#7e22ce' }}>POS</span>
+                          </div>
+                          <h3 style={{ fontSize: '2.05rem', fontWeight: '950', margin: '0.3rem 0 0', color: '#0f172a', letterSpacing: '-0.03em', lineHeight: 1.05, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{loading ? '…' : `$${Math.round(monthlySalesTotal).toLocaleString('es-CO')}`}</h3>
+                        </div>
+                        <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #c4b5fd', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(124, 58, 237, 0.16)' }}>
+                          <ShoppingBag size={28} strokeWidth={2.2} />
+                        </div>
+                      </div>
+                      <div style={{ height: '7px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.75)' }}>
+                        <div style={{ width: `${monthlySalesCount > 0 ? 100 : 0}%`, height: '100%', background: 'linear-gradient(90deg, #8b5cf6, #7c3aed)', borderRadius: '999px' }} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem', paddingTop: '0.35rem', borderTop: '1px solid rgba(196, 181, 253, 0.5)' }}>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Tickets Mes</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#7c3aed' }}>{monthlySalesCount.toLocaleString('es-CO')}</div></div>
+                        <div><div style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700' }}>Ticket Prom.</div><div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#0f172a' }}>${monthlySalesCount > 0 ? Math.round(monthlySalesTotal / monthlySalesCount).toLocaleString('es-CO') : 0}</div></div>
+                      </div>
+                      <Link
+                        href="/analytics/monthly-sales"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.35rem',
+                          padding: '0.45rem 0.7rem',
+                          borderRadius: '10px',
+                          backgroundColor: '#74082a',
+                          color: '#ffffff',
+                          fontSize: '0.74rem',
+                          fontWeight: 800,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Ver Reporte Gerencial
+                        <ArrowUpRight size={14} />
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
                   
                   {/* Card 1: Stock de Tela Real */}
@@ -5734,8 +6178,87 @@ export default function Dashboard() {
                     <SparklineWave color={Number(qualityRejectionRate) > 5 ? theme.danger : theme.success} path="M0,25 Q20,10 50,22 T100,12" />
                   </div>
                 </div>
+                )}
 
-                {/* 3. Sección de Analítica y Distribución Corporativa */}
+                {breiner2 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '1.25rem' }}>
+                    {/* Mitad Izquierda: Rendimiento por Taller */}
+                    <div className="card" style={{ padding: '1.4rem 1.5rem', borderRadius: '20px', backgroundColor: theme.cardBg, border: '1.5px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: '900', color: theme.text }}>Rendimiento por Taller (Top 6)</h3>
+                          <span style={{ fontSize: '0.73rem', color: theme.textMuted }}>Prendas planeadas vs confeccionadas</span>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.85rem', fontSize: '0.73rem', fontWeight: '700' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#2563eb' }}><span style={{ width: '9px', height: '9px', borderRadius: '3px', backgroundColor: '#2563eb' }} /> Planeado</span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#10b981' }}><span style={{ width: '9px', height: '9px', borderRadius: '3px', backgroundColor: '#10b981' }} /> Confeccionado</span>
+                        </div>
+                      </div>
+                      <div style={{ width: '100%', height: '250px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={topWorkshopsChart.length > 0 ? topWorkshopsChart : [{ name: 'Sin datos', planeado: 0, confeccionado: 0 }]} barGap={5}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#475569', fontSize: 10, fontWeight: 700 }} />
+                            <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 10 }} />
+                            <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(15,23,42,0.12)', fontWeight: 700 }} />
+                            <Bar dataKey="planeado" name="Planeado" fill="#2563eb" radius={[6, 6, 0, 0]} barSize={18} />
+                            <Bar dataKey="confeccionado" name="Confeccionado" fill="#10b981" radius={[6, 6, 0, 0]} barSize={18} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    {/* Mitad Derecha: Ventas del Último Mes por Día */}
+                    <div className="card" style={{ padding: '1.4rem 1.5rem', borderRadius: '20px', backgroundColor: theme.cardBg, border: '1.5px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: '900', color: theme.text }}>Ventas Diarias (Últimos 30 días)</h3>
+                          <span style={{ fontSize: '0.73rem', color: theme.textMuted }}>Comportamiento diario de facturación POS</span>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: '1.05rem', fontWeight: '950', color: '#74082a', lineHeight: 1.1 }}>
+                            ${dailySalesChart.reduce((s, d) => s + d.total, 0).toLocaleString('es-CO')}
+                          </div>
+                          <span style={{ fontSize: '0.68rem', fontWeight: '700', color: '#64748b' }}>
+                            Prom. día: ${dailySalesChart.length > 0 ? Math.round(dailySalesChart.reduce((s, d) => s + d.total, 0) / dailySalesChart.length).toLocaleString('es-CO') : 0}
+                          </span>
+                        </div>
+                      </div>
+                      <div style={{ width: '100%', height: '250px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={dailySalesChart.length > 0 ? dailySalesChart : [{ day: 'Hoy', total: 0, tickets: 0 }]}>
+                            <defs>
+                              <linearGradient id="dailySalesGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#74082a" stopOpacity={1} />
+                                <stop offset="55%" stopColor="#be185d" stopOpacity={0.92} />
+                                <stop offset="100%" stopColor="#ec4899" stopOpacity={0.78} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                            <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#475569', fontSize: 10, fontWeight: 700 }} />
+                            <YAxis
+                              axisLine={false}
+                              tickLine={false}
+                              tick={{ fill: '#64748b', fontSize: 10 }}
+                              tickFormatter={(v: number) => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)}
+                            />
+                            <Tooltip
+                              formatter={(value: any, _name: any, props: any) => [
+                                `$${Number(value || 0).toLocaleString('es-CO')} (${props?.payload?.tickets || 0} tickets)`,
+                                'Venta del día'
+                              ]}
+                              contentStyle={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #fbcfe8', boxShadow: '0 10px 25px rgba(116,8,42,0.14)', fontWeight: 700 }}
+                            />
+                            <Bar dataKey="total" name="Venta" fill="url(#dailySalesGrad)" radius={[8, 8, 0, 0]} maxBarSize={26} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Sección de Analítica y Distribución Corporativa (solo vista clásica) */}
+                {!breiner2 && (<>
                 <div className="responsive-split-grid" style={{ gap: '1.5rem' }}>
                   
                   {/* Gráfico Bar Chart de Órdenes por Mes */}
@@ -5748,20 +6271,49 @@ export default function Dashboard() {
                     flexDirection: 'column',
                     gap: '1rem'
                   }}>
-                    <div>
-                      <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '900', color: theme.text }}>Flujo de Órdenes por Mes</h3>
-                      <span style={{ fontSize: '0.72rem', color: theme.textMuted }}>Volumen mensual de órdenes creadas en planta.</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '900', color: theme.text }}>Flujo de Órdenes por Mes</h3>
+                        <span style={{ fontSize: '0.72rem', color: theme.textMuted }}>Volumen mensual de órdenes creadas en planta.</span>
+                      </div>
+                      {breiner2 && (
+                        <div style={{ display: 'inline-flex', backgroundColor: '#f1f5f9', padding: '0.2rem', borderRadius: '8px', gap: '0.2rem' }}>
+                          <button type="button" onClick={() => setChartMode('bar')} style={{ padding: '0.25rem 0.65rem', borderRadius: '6px', border: 'none', fontSize: '0.72rem', fontWeight: '700', cursor: 'pointer', backgroundColor: chartMode === 'bar' ? '#74082a' : 'transparent', color: chartMode === 'bar' ? 'white' : '#475569' }}>Barras</button>
+                          <button type="button" onClick={() => setChartMode('area')} style={{ padding: '0.25rem 0.65rem', borderRadius: '6px', border: 'none', fontSize: '0.72rem', fontWeight: '700', cursor: 'pointer', backgroundColor: chartMode === 'area' ? '#74082a' : 'transparent', color: chartMode === 'area' ? 'white' : '#475569' }}>Área</button>
+                        </div>
+                      )}
                     </div>
 
                     <div style={{ width: '100%', height: '240px' }}>
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={barData.length > 0 ? barData : [{ name: 'Sin datos', value: 0 }]}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme.gridColor} />
-                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: theme.textMuted, fontSize: 10, fontWeight: 700 }} />
-                          <YAxis stroke={theme.textMuted} fontSize={10} tickLine={false} />
-                          <Tooltip contentStyle={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }} />
-                          <Bar dataKey="value" fill={theme.primary} radius={[4, 4, 0, 0]} barSize={25} />
-                        </BarChart>
+                        {breiner2 && chartMode === 'area' ? (
+                          <AreaChart data={barData.length > 0 ? barData : [{ name: 'Sin datos', value: 0 }]}>
+                            <defs>
+                              <linearGradient id="breiner2AreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#74082a" stopOpacity={0.45} />
+                                <stop offset="55%" stopColor="#ec4899" stopOpacity={0.18} />
+                                <stop offset="95%" stopColor="#ec4899" stopOpacity={0.02} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#475569', fontSize: 11, fontWeight: 700 }} />
+                            <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                            <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(15,23,42,0.12)', color: '#0f172a', fontWeight: 700 }} />
+                            <Area type="monotone" dataKey="value" stroke="#74082a" strokeWidth={3} fill="url(#breiner2AreaGrad)" activeDot={{ r: 6, fill: '#ec4899', stroke: 'white', strokeWidth: 2 }} />
+                          </AreaChart>
+                        ) : (
+                          <BarChart data={barData.length > 0 ? barData : [{ name: 'Sin datos', value: 0 }]}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={breiner2 ? '#e2e8f0' : theme.gridColor} />
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: theme.textMuted, fontSize: 11, fontWeight: 700 }} />
+                            <YAxis stroke={theme.textMuted} fontSize={11} tickLine={false} axisLine={false} />
+                            <Tooltip contentStyle={breiner2 ? { backgroundColor: 'white', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(15,23,42,0.12)', color: '#0f172a', fontWeight: 700 } : { backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }} />
+                            <Bar dataKey="value" fill={theme.primary} radius={breiner2 ? [10, 10, 0, 0] : [4, 4, 0, 0]} barSize={breiner2 ? 32 : 25}>
+                              {breiner2 && (barData.length > 0 ? barData : [{ name: 'Sin datos', value: 0 }]).map((_: any, idx: number) => (
+                                <Cell key={`bar-cell-${idx}`} fill={BREINER2_COLORS[idx % BREINER2_COLORS.length]} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        )}
                       </ResponsiveContainer>
                     </div>
                   </div>
@@ -5769,51 +6321,63 @@ export default function Dashboard() {
                   {/* Gráfico Circular de Estado de Órdenes */}
                   <div style={{
                     backgroundColor: theme.cardBg,
-                    border: `1px solid ${theme.border}`,
+                    border: breiner2 ? '1.5px solid #cbd5e1' : `1px solid ${theme.border}`,
                     borderRadius: '20px',
                     padding: '1.5rem 1.75rem',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    gap: '1rem'
+                    gap: '1rem',
+                    boxShadow: breiner2 ? '0 6px 18px rgba(15,23,42,0.05)' : undefined
                   }}>
                     <div style={{ alignSelf: 'flex-start', width: '100%' }}>
                       <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '900', color: theme.text }}>Estados de Corte</h3>
                       <span style={{ fontSize: '0.72rem', color: theme.textMuted }}>Distribución física actual</span>
                     </div>
 
-                    <div style={{ height: '150px', width: '100%', position: 'relative' }}>
+                    <div style={{ height: '165px', width: '100%', position: 'relative' }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
                             data={pieData}
                             cx="50%" cy="50%"
-                            innerRadius={45} outerRadius={65}
-                            paddingAngle={3} dataKey="value"
+                            innerRadius={breiner2 ? 50 : 45} outerRadius={breiner2 ? 72 : 65}
+                            paddingAngle={breiner2 ? 4 : 3}
+                            cornerRadius={breiner2 ? 6 : 0}
+                            dataKey="value"
                           >
                             {pieData.map((_, index) => (
-                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                              <Cell key={`cell-${index}`} fill={breiner2 ? BREINER2_COLORS[index % BREINER2_COLORS.length] : COLORS[index % COLORS.length]} />
                             ))}
                           </Pie>
-                          <Tooltip contentStyle={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }} />
+                          <Tooltip contentStyle={breiner2 ? { backgroundColor: 'white', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(15,23,42,0.12)', color: '#0f172a', fontWeight: 700 } : { backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }} />
                         </PieChart>
                       </ResponsiveContainer>
                       <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', textAlign: 'center', pointerEvents: 'none' }}>
-                        <p style={{ fontSize: '1.4rem', fontWeight: '950', margin: 0, color: theme.text }}>{total}</p>
-                        <p style={{ fontSize: '0.55rem', color: theme.textMuted, margin: 0, fontWeight: '700', textTransform: 'uppercase' }}>Total</p>
+                        <p style={{ fontSize: '1.45rem', fontWeight: '950', margin: 0, color: theme.text }}>{total}</p>
+                        <p style={{ fontSize: '0.58rem', color: theme.textMuted, margin: 0, fontWeight: '700', textTransform: 'uppercase' }}>Total</p>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
-                      {pieData.map((entry, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: COLORS[i] }} />
-                            <span style={{ color: theme.textMuted, fontWeight: '600' }}>{entry.name}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', width: '100%' }}>
+                      {pieData.map((entry, i) => {
+                        const dotColor = breiner2 ? BREINER2_COLORS[i % BREINER2_COLORS.length] : COLORS[i];
+                        const pctVal = total > 0 ? Math.round((Number(entry.value) / total) * 100) : 0;
+                        return (
+                          <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.76rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                              <div style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: dotColor }} />
+                              <span style={{ color: theme.textMuted, fontWeight: '600' }}>{entry.name}</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                              <span style={{ fontWeight: '800', color: theme.text }}>{entry.value}</span>
+                              {breiner2 && (
+                                <span style={{ fontSize: '0.68rem', fontWeight: '800', padding: '0.1rem 0.4rem', borderRadius: '999px', backgroundColor: `${dotColor}18`, color: dotColor }}>{pctVal}%</span>
+                              )}
+                            </div>
                           </div>
-                          <span style={{ fontWeight: '800', color: theme.text }}>{entry.value}</span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -5932,6 +6496,7 @@ export default function Dashboard() {
                     </div>
                   )}
                 </div>
+                </>)}
 
               </div>
             );
@@ -6105,50 +6670,78 @@ export default function Dashboard() {
 
             return (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem' }}>
-                  {/* Card 1: Unidades de Corte */}
-                  <div className="card" style={{ padding: '1.5rem', borderLeft: '5px solid #80082E', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <span style={{ fontSize: '0.65rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prendas Planeadas vs Cortadas</span>
-                    <h3 style={{ fontSize: '1.8rem', fontWeight: '950', margin: '0.2rem 0', color: '#1e293b' }}>
-                      {totalRl.toLocaleString('es-CO')} <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: '600' }}>/ {totalPl.toLocaleString('es-CO')} uds</span>
-                    </h3>
-                    <p style={{ fontSize: '0.74rem', color: totalRl >= totalPl ? '#10b981' : '#ef4444', margin: 0, fontWeight: '800' }}>
-                      Eficiencia Corte: {totalPl > 0 ? (totalRl / totalPl * 100).toFixed(1) : '0'}%
-                    </p>
-                  </div>
-
-                  {/* Card 2: Confeccionadas vs Proyectadas */}
-                  <div className="card" style={{ padding: '1.5rem', borderLeft: '5px solid #D81B60', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <span style={{ fontSize: '0.65rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Proyectado vs Entregado Satélite</span>
-                    <h3 style={{ fontSize: '1.8rem', fontWeight: '950', margin: '0.2rem 0', color: '#1e293b' }}>
-                      {totalPrendasEntregadas.toLocaleString('es-CO')} <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: '600' }}>/ {totalPrendasProyectadas.toLocaleString('es-CO')} uds</span>
-                    </h3>
-                    <p style={{ fontSize: '0.74rem', color: '#D81B60', margin: 0, fontWeight: '800' }}>
-                      Entregas Aprobadas: {totalPrendasProyectadas > 0 ? (totalPrendasEntregadas / totalPrendasProyectadas * 100).toFixed(1) : '0'}%
-                    </p>
-                  </div>
-
-                  {/* Card 3: Pesos de Tela (Kilos) */}
-                  <div className="card" style={{ padding: '1.5rem', borderLeft: '5px solid #10b981', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <span style={{ fontSize: '0.65rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Kilos Programados vs Reales</span>
-                    <h3 style={{ fontSize: '1.8rem', fontWeight: '950', margin: '0.2rem 0', color: '#1e293b' }}>
-                      {totalKilosRl.toFixed(1)} <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: '600' }}>/ {totalKilosPl.toFixed(1)} kg</span>
-                    </h3>
-                    <p style={{ fontSize: '0.74rem', color: totalKilosRl > totalKilosPl ? '#ef4444' : '#10b981', margin: 0, fontWeight: '800' }}>
-                      Desviación: {(totalKilosRl - totalKilosPl).toFixed(1)} kg ({totalKilosPl > 0 ? (totalKilosRl / totalKilosPl * 100).toFixed(1) : '0'}%)
-                    </p>
-                  </div>
-
-                  {/* Card 4: Metros de Tela */}
-                  <div className="card" style={{ padding: '1.5rem', borderLeft: '5px solid #a8325c', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <span style={{ fontSize: '0.65rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Metros Planificados vs Cortados</span>
-                    <h3 style={{ fontSize: '1.8rem', fontWeight: '950', margin: '0.2rem 0', color: '#1e293b' }}>
-                      {totalMetrosRl.toFixed(1)} <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: '600' }}>/ {totalMetrosPl.toFixed(1)} m</span>
-                    </h3>
-                    <p style={{ fontSize: '0.74rem', color: totalMetrosRl > totalMetrosPl ? '#ef4444' : '#10b981', margin: 0, fontWeight: '800' }}>
-                      Diferencia Metraje: {(totalMetrosRl - totalMetrosPl).toFixed(1)} m
-                    </p>
-                  </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1.25rem' }}>
+                  {[
+                    {
+                      label: 'Prendas Planeadas vs Cortadas',
+                      value: totalRl.toLocaleString('es-CO'),
+                      sub: `/ ${totalPl.toLocaleString('es-CO')} uds`,
+                      footer: `Eficiencia Corte: ${totalPl > 0 ? (totalRl / totalPl * 100).toFixed(1) : '0'}%`,
+                      color: '#80082E',
+                      bg: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)',
+                      icon: Scissors
+                    },
+                    {
+                      label: 'Proyectado vs Entregado Satélite',
+                      value: totalPrendasEntregadas.toLocaleString('es-CO'),
+                      sub: `/ ${totalPrendasProyectadas.toLocaleString('es-CO')} uds`,
+                      footer: `Entregas Aprobadas: ${totalPrendasProyectadas > 0 ? (totalPrendasEntregadas / totalPrendasProyectadas * 100).toFixed(1) : '0'}%`,
+                      color: '#db2777',
+                      bg: 'linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%)',
+                      icon: CheckCircle2
+                    },
+                    {
+                      label: 'Kilos Programados vs Reales',
+                      value: totalKilosRl.toFixed(1),
+                      sub: `/ ${totalKilosPl.toFixed(1)} kg`,
+                      footer: `Desviación: ${(totalKilosRl - totalKilosPl).toFixed(1)} kg (${totalKilosPl > 0 ? (totalKilosRl / totalKilosPl * 100).toFixed(1) : '0'}%)`,
+                      color: '#059669',
+                      bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
+                      icon: Layers
+                    },
+                    {
+                      label: 'Metros Planificados vs Cortados',
+                      value: totalMetrosRl.toFixed(1),
+                      sub: `/ ${totalMetrosPl.toFixed(1)} m`,
+                      footer: `Diferencia Metraje: ${(totalMetrosRl - totalMetrosPl).toFixed(1)} m`,
+                      color: '#2563eb',
+                      bg: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+                      icon: TrendingUp
+                    }
+                  ].map((k, idx) => (
+                    <div key={idx} className="card" style={{
+                      padding: '1.35rem 1.45rem',
+                      borderRadius: '18px',
+                      background: k.bg,
+                      border: `2px solid ${k.color}45`,
+                      boxShadow: `0 8px 22px -6px ${k.color}30`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '1.1rem'
+                    }}>
+                      <div style={{
+                        width: '54px',
+                        height: '54px',
+                        borderRadius: '15px',
+                        backgroundColor: k.color,
+                        color: 'white',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        boxShadow: `0 6px 16px ${k.color}45`
+                      }}>
+                        <k.icon size={26} />
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k.label}</span>
+                        <h3 style={{ fontSize: '1.85rem', fontWeight: '950', margin: '0.15rem 0', color: k.color, lineHeight: 1.08 }}>
+                          {k.value} <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '700' }}>{k.sub}</span>
+                        </h3>
+                        <p style={{ fontSize: '0.72rem', color: '#334155', margin: 0, fontWeight: '800' }}>{k.footer}</p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Gráficas Comparativas */}
@@ -6162,12 +6755,23 @@ export default function Dashboard() {
                     <div style={{ height: '280px', width: '100%' }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={comparisonChartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }} />
+                          <defs>
+                            <linearGradient id="compPlaneadoGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#94a3b8" stopOpacity={0.9} />
+                              <stop offset="100%" stopColor="#cbd5e1" stopOpacity={0.65} />
+                            </linearGradient>
+                            <linearGradient id="compRealGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#74082a" stopOpacity={1} />
+                              <stop offset="55%" stopColor="#be185d" stopOpacity={0.92} />
+                              <stop offset="100%" stopColor="#ec4899" stopOpacity={0.78} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#475569', fontSize: 10, fontWeight: 700 }} />
                           <YAxis tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 10 }} />
-                          <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.08)' }} />
-                          <Bar dataKey="planeado" fill="#a8325c" radius={[4, 4, 0, 0]} name="Planeado" />
-                          <Bar dataKey="real" fill="#80082E" radius={[4, 4, 0, 0]} name="Ejecutado" />
+                          <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #fbcfe8', boxShadow: '0 10px 25px rgba(116,8,42,0.14)', fontWeight: 700 }} />
+                          <Bar dataKey="planeado" fill="url(#compPlaneadoGrad)" radius={[8, 8, 0, 0]} maxBarSize={26} name="Planeado" />
+                          <Bar dataKey="real" fill="url(#compRealGrad)" radius={[8, 8, 0, 0]} maxBarSize={26} name="Ejecutado" />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -6697,32 +7301,72 @@ export default function Dashboard() {
             return (
               <>
                 {/* ── Cards de Métricas ── */}
-                <div className="dashboard-grid">
-                  <StatCard
-                    label="Órdenes de Confección"
-                    value={totalOrders}
-                    sub="Filtradas para el consolidado"
-                    icon={<ClipboardCheck size={20} />}
-                    primary
-                  />
-                  <StatCard
-                    label="Presupuesto Estimado"
-                    value={`$${totalEstimatedBudget.toLocaleString('es-CO')}`}
-                    sub={`${totalPlannedUnits.toLocaleString('es-CO')} prendas proyectadas`}
-                    icon={<DollarSign size={20} />}
-                  />
-                  <StatCard
-                    label="Valor Aprobado (Real)"
-                    value={`$${totalRealApprovedBudget.toLocaleString('es-CO')}`}
-                    sub={`${totalApprovedUnits.toLocaleString('es-CO')} prendas aprobadas por calidad`}
-                    icon={<CheckCircle2 size={20} />}
-                  />
-                  <StatCard
-                    label="Cumplimiento / Eficiencia"
-                    value={totalEstimatedBudget > 0 ? `${Math.round((totalRealApprovedBudget / totalEstimatedBudget) * 100)}%` : '0%'}
-                    sub={`Defectos de calidad: ${totalRejectedUnits} unidades rechazadas`}
-                    icon={<TrendingUp size={20} />}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1.25rem' }}>
+                  {[
+                    {
+                      label: 'Órdenes de Confección',
+                      value: totalOrders,
+                      sub: 'Filtradas para el consolidado',
+                      color: '#80082E',
+                      bg: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)',
+                      icon: ClipboardCheck
+                    },
+                    {
+                      label: 'Presupuesto Estimado',
+                      value: `$${totalEstimatedBudget.toLocaleString('es-CO')}`,
+                      sub: `${totalPlannedUnits.toLocaleString('es-CO')} prendas proyectadas`,
+                      color: '#d97706',
+                      bg: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                      icon: DollarSign
+                    },
+                    {
+                      label: 'Valor Aprobado (Real)',
+                      value: `$${totalRealApprovedBudget.toLocaleString('es-CO')}`,
+                      sub: `${totalApprovedUnits.toLocaleString('es-CO')} prendas aprobadas por calidad`,
+                      color: '#059669',
+                      bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
+                      icon: CheckCircle2
+                    },
+                    {
+                      label: 'Cumplimiento / Eficiencia',
+                      value: totalEstimatedBudget > 0 ? `${Math.round((totalRealApprovedBudget / totalEstimatedBudget) * 100)}%` : '0%',
+                      sub: `Defectos de calidad: ${totalRejectedUnits} unidades rechazadas`,
+                      color: '#2563eb',
+                      bg: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+                      icon: TrendingUp
+                    }
+                  ].map((k, idx) => (
+                    <div key={idx} className="card" style={{
+                      padding: '1.35rem 1.45rem',
+                      borderRadius: '18px',
+                      background: k.bg,
+                      border: `2px solid ${k.color}45`,
+                      boxShadow: `0 8px 22px -6px ${k.color}30`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '1.1rem'
+                    }}>
+                      <div style={{
+                        width: '54px',
+                        height: '54px',
+                        borderRadius: '15px',
+                        backgroundColor: k.color,
+                        color: 'white',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        boxShadow: `0 6px 16px ${k.color}45`
+                      }}>
+                        <k.icon size={26} />
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k.label}</span>
+                        <h3 style={{ fontSize: '1.7rem', fontWeight: '950', margin: '0.15rem 0', color: k.color, lineHeight: 1.08, wordBreak: 'break-word' }}>{k.value}</h3>
+                        <p style={{ fontSize: '0.72rem', color: '#334155', margin: 0, fontWeight: '700' }}>{k.sub}</p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 {/* ── Graphic Comparison and Filters ── */}
@@ -6738,12 +7382,26 @@ export default function Dashboard() {
                       {chartData.length > 0 ? (
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                            <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} />
-                            <YAxis stroke="#64748b" fontSize={11} tickLine={false} tickFormatter={v => `$${(v/1e6).toFixed(1)}M`} />
-                            <Tooltip formatter={(value: any) => [`$${Number(value).toLocaleString('es-CO')}`, '']} />
-                            <Bar dataKey="estimado" name="Valor Estimado" fill="#a8325c" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="real" name="Valor Real Aprobado" fill="#80082E" radius={[4, 4, 0, 0]} />
+                            <defs>
+                              <linearGradient id="wsEstGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#94a3b8" stopOpacity={0.9} />
+                                <stop offset="100%" stopColor="#cbd5e1" stopOpacity={0.65} />
+                              </linearGradient>
+                              <linearGradient id="wsRealGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#74082a" stopOpacity={1} />
+                                <stop offset="55%" stopColor="#be185d" stopOpacity={0.92} />
+                                <stop offset="100%" stopColor="#ec4899" stopOpacity={0.78} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#475569', fontSize: 10, fontWeight: 700 }} />
+                            <YAxis stroke="#64748b" fontSize={10} axisLine={false} tickLine={false} tickFormatter={v => `$${(v/1e6).toFixed(1)}M`} />
+                            <Tooltip
+                              formatter={(value: any) => [`$${Number(value).toLocaleString('es-CO')}`, '']}
+                              contentStyle={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #fbcfe8', boxShadow: '0 10px 25px rgba(116,8,42,0.14)', fontWeight: 700 }}
+                            />
+                            <Bar dataKey="estimado" name="Valor Estimado" fill="url(#wsEstGrad)" radius={[8, 8, 0, 0]} maxBarSize={26} />
+                            <Bar dataKey="real" name="Valor Real Aprobado" fill="url(#wsRealGrad)" radius={[8, 8, 0, 0]} maxBarSize={26} />
                           </BarChart>
                         </ResponsiveContainer>
                       ) : (
@@ -7006,6 +7664,706 @@ export default function Dashboard() {
           })()}
         </div>
       )}
+
+      {adminTab === 'fabric_report' && (() => {
+        const selectedProd = reportProductId !== 'all'
+          ? productsList.find(p => String(p.id) === String(reportProductId))
+          : null;
+
+        // Combinar órdenes principales + órdenes históricas específicas de la referencia sin duplicados
+        const reportOrdersMap = new Map<string, any>();
+        orders.forEach((o: any) => reportOrdersMap.set(String(o.id), o));
+        reportExtraOrders.forEach((o: any) => reportOrdersMap.set(String(o.id), o));
+        const reportOrdersSource = Array.from(reportOrdersMap.values());
+
+        // Helper para detectar el color desde cut.color_id o desde el nombre de la tela (cuando color_id es null)
+        const resolveCutColor = (cut: any, fabricObj: any) => {
+          if (cut?.color_id) {
+            const cObj = colorsList.find(c => String(c.id) === String(cut.color_id));
+            if (cObj) return { id: String(cObj.id), name: cObj.nombre_color };
+          }
+          const fabName = String(fabricObj?.nombre_tela || cut?.fabric_name || '').toUpperCase();
+          if (fabName) {
+            const sortedCols = [...colorsList].sort((a, b) => String(b.nombre_color || '').length - String(a.nombre_color || '').length);
+            const matched = sortedCols.find(c => {
+              const cn = String(c.nombre_color || '').trim().toUpperCase();
+              return cn && fabName.includes(cn);
+            });
+            if (matched) return { id: String(matched.id), name: matched.nombre_color };
+          }
+          return { id: '', name: cut?.color_name || 'Sin especificar' };
+        };
+
+        // Colores disponibles dinámicamente para la referencia elegida (cortes + inventario terminado, con fallback a todos los colores)
+        const availableColorIds = new Set<string>();
+        reportOrdersSource.forEach((order: any) => {
+          (order.cuts || []).forEach((cut: any) => {
+            if (reportProductId !== 'all' && String(cut.product_id) !== String(reportProductId)) return;
+            const fabObj = fabricsList.find(f => String(f.id) === String(cut.fabric_id)) || (order.fabrics as any);
+            const resolved = resolveCutColor(cut, fabObj);
+            if (resolved.id) availableColorIds.add(resolved.id);
+          });
+        });
+        reportGarments.forEach((g: any) => {
+          if (g.color_id) availableColorIds.add(String(g.color_id));
+          else if (g.color_name) {
+            const matchedCol = colorsList.find(c => String(c.nombre_color || '').toLowerCase() === String(g.color_name).toLowerCase());
+            if (matchedCol) availableColorIds.add(String(matchedCol.id));
+          }
+        });
+        const matchedColors = colorsList.filter(c => availableColorIds.has(String(c.id)));
+        const availableColors = matchedColors.length > 0 ? matchedColors : colorsList;
+
+        // Identificar órdenes base (incluye compuestas vinculadas al producto y color)
+        const matchingBaseCodes = new Set<string>();
+        reportOrdersSource.forEach((order: any) => {
+          const hasMatchCut = (order.cuts || []).some((cut: any) => {
+            const matchProd = reportProductId === 'all' || String(cut.product_id) === String(reportProductId);
+            const matchCol = reportColorId === 'all' || String(cut.color_id) === String(reportColorId);
+            return matchProd && matchCol;
+          });
+          if (hasMatchCut) {
+            const cleanParent = String(order.parent_primary_code || order.internal_code || '').replace(/^(CMP-P-|CMP-S-[^-]+-|CMP-S-|CMP-|OC-)/, '').split('-S')[0];
+            if (cleanParent) matchingBaseCodes.add(cleanParent);
+          }
+        });
+
+        const groupedMap: Record<string, {
+          productName: string;
+          fabricName: string;
+          fabricRole: string;
+          colorName: string;
+          invoice: string;
+          orders: Set<string>;
+          isComposite: boolean;
+          plannedUnits: number;
+          realUnits: number;
+          plannedKg: number;
+          realKg: number;
+          mermaKg: number;
+          plannedM: number;
+          realM: number;
+          kiloCost: number;
+          estYield: number;
+          fabricCostReal: number;
+          mermaCost: number;
+        }> = {};
+
+        const compositeItems: Array<{
+          orderCode: string;
+          role: string;
+          productName: string;
+          fabricName: string;
+          colorName: string;
+          invoice: string;
+          unitsReal: number;
+          metersReal: number;
+          kilosReal: number;
+          fabricCost: number;
+        }> = [];
+
+        let sumPlannedUnits = 0;
+        let sumRealUnits = 0;
+        const countedUnitKeys = new Set<string>();
+        let sumPlannedKg = 0;
+        let sumRealKg = 0;
+        let sumMermaKg = 0;
+        let sumPlannedM = 0;
+        let sumRealM = 0;
+        let sumFabricCost = 0;
+        let sumMermaCost = 0;
+        let compositeOrdersCount = 0;
+        const availableOrderCodesSet = new Set<string>();
+
+        reportOrdersSource.forEach((order: any) => {
+          const orderDate = (order.created_at || '').slice(0, 10);
+          if (reportStartDate && orderDate && orderDate < reportStartDate) return;
+          if (reportEndDate && orderDate && orderDate > reportEndDate) return;
+
+          const isOrderComp = Boolean(order.is_composite || String(order.internal_code || '').startsWith('CMP-'));
+          const cleanOrderBase = String(order.parent_primary_code || order.internal_code || '').replace(/^(CMP-P-|CMP-S-[^-]+-|CMP-S-|CMP-|OC-)/, '').split('-S')[0];
+          const isLinkedComp = reportProductId !== 'all' && isOrderComp && cleanOrderBase && matchingBaseCodes.has(cleanOrderBase);
+
+          const orderCode = order.internal_code
+            ? (String(order.internal_code).startsWith('OC-') || String(order.internal_code).startsWith('CMP-') ? String(order.internal_code) : `OC-${order.internal_code}`)
+            : `OC-${String(order.id || '').slice(0, 6)}`;
+
+          let orderMatched = false;
+
+          (order.cuts || []).forEach((cut: any) => {
+            const directProdMatch = reportProductId === 'all' || String(cut.product_id) === String(reportProductId);
+            if (!directProdMatch) return;
+
+            const fabricObj = fabricsList.find(f => String(f.id) === String(cut.fabric_id)) || (order.fabrics as any);
+            const resolvedColor = resolveCutColor(cut, fabricObj);
+            const directColorMatch = reportColorId === 'all' || resolvedColor.id === String(reportColorId);
+            if (!directColorMatch) return;
+
+            availableOrderCodesSet.add(orderCode);
+            if (reportOrderFilter !== 'all' && orderCode !== reportOrderFilter) return;
+
+            orderMatched = true;
+
+            const prodObj = productsList.find(p => String(p.id) === String(cut.product_id));
+
+            const fabricName = fabricObj?.nombre_tela || cut.fabric_name || 'Sin especificar';
+            const colorName = resolvedColor.name;
+            const invoice = fabricObj?.factura_relacionada || cut.factura_relacionada || cut.invoice_number || cut.factura_proveedor || (order.brand && order.brand !== order.internal_code ? order.brand : '') || (order.client_name && order.client_name !== order.internal_code ? order.client_name : '') || 'Sin factura';
+            const fabricRole = order.fabric_role || (String(order.internal_code || '').includes('-S') ? 'Secundaria' : isOrderComp ? 'Primaria' : 'Única');
+
+            const planned = (cut.cut_sizes || []).reduce((s: number, cs: any) => s + (Number(cs.quantity) || Number(cs.unidades_totales) || 0), 0);
+            const layersProyec = Number(cut.layers) || 1;
+            const layersProduced = Number(cut.layers_produced) > 0
+              ? Number(cut.layers_produced)
+              : (order.status === 'Cortado' || order.status === 'En Confección' || order.status === 'Finalizado' ? layersProyec : 0);
+            const real = Math.round(planned * (layersProyec > 0 ? layersProduced / layersProyec : 0));
+
+            const kPl = Number(cut.consumo_estimado) || Number(cut.kilos) || 0;
+            const kRl = Number(cut.kilos_reales) || Number(cut.kilos) || 0;
+            const mPl = Number(cut.stroke_length || 0) * Number(cut.layers || 0);
+            const mRl = Number(cut.stroke_length || 0) * layersProduced;
+            const mermaKg = Number(cut.remaining_kilos) || 0;
+
+            const kiloCost = fabricObj ? (Number(fabricObj.costo_con_iva) || Number(fabricObj.costo_unitario) || 0) : 0;
+            const estYield = fabricObj && Number(fabricObj.rendimiento_estimado) > 0 ? Number(fabricObj.rendimiento_estimado) : 3.5;
+            const costPerMeter = estYield > 0 ? kiloCost / estYield : 0;
+
+            const fabricCostReal = mRl > 0 && costPerMeter > 0
+              ? mRl * costPerMeter
+              : kRl * kiloCost;
+            const mermaCost = mermaKg * kiloCost;
+
+            // Contar unidades de cada corte único de esta prenda (sin volver a sumar si es orden secundaria CMP-S- de una prenda ya contada en CMP-P-)
+            const unitDedupeKey = `${cut.id}`;
+            if (fabricRole !== 'Secundaria' && !countedUnitKeys.has(unitDedupeKey)) {
+              countedUnitKeys.add(unitDedupeKey);
+              sumPlannedUnits += planned;
+              sumRealUnits += real;
+            }
+
+            sumPlannedKg += kPl;
+            sumRealKg += kRl;
+            sumMermaKg += mermaKg;
+            sumPlannedM += mPl;
+            sumRealM += mRl;
+            sumFabricCost += fabricCostReal;
+            sumMermaCost += mermaCost;
+
+            if (isOrderComp) {
+              compositeItems.push({
+                orderCode,
+                role: fabricRole,
+                productName: prodObj?.nombre_producto || 'Componente',
+                fabricName,
+                colorName,
+                invoice,
+                unitsReal: real,
+                metersReal: mRl,
+                kilosReal: kRl,
+                fabricCost: fabricCostReal
+              });
+            }
+
+            const productName = prodObj?.nombre_producto || 'Prenda';
+            const key = `${productName}__${fabricName}__${invoice}`;
+            if (!groupedMap[key]) {
+              groupedMap[key] = {
+                productName,
+                fabricName,
+                fabricRole,
+                colorName,
+                invoice,
+                orders: new Set(),
+                isComposite: isOrderComp,
+                plannedUnits: 0,
+                realUnits: 0,
+                plannedKg: 0,
+                realKg: 0,
+                mermaKg: 0,
+                plannedM: 0,
+                realM: 0,
+                kiloCost,
+                estYield,
+                fabricCostReal: 0,
+                mermaCost: 0
+              };
+            }
+            groupedMap[key].orders.add(orderCode);
+            groupedMap[key].plannedUnits += planned;
+            groupedMap[key].realUnits += real;
+            groupedMap[key].plannedKg += kPl;
+            groupedMap[key].realKg += kRl;
+            groupedMap[key].mermaKg += mermaKg;
+            groupedMap[key].plannedM += mPl;
+            groupedMap[key].realM += mRl;
+            groupedMap[key].fabricCostReal += fabricCostReal;
+            groupedMap[key].mermaCost += mermaCost;
+          });
+
+          if (orderMatched && isOrderComp) compositeOrdersCount += 1;
+        });
+
+        const rows = Object.values(groupedMap).sort((a, b) => b.realUnits - a.realUnits);
+        const availableOrderCodes = Array.from(availableOrderCodesSet).sort();
+        const avgYieldKg = sumRealKg > 0 ? (sumRealUnits / sumRealKg).toFixed(2) : '0.00';
+        const avgYieldM = sumRealM > 0 ? (sumRealUnits / sumRealM).toFixed(2) : '0.00';
+
+        // Costeo unitario detallado
+        const baseSewing = Number(baseCosts.find(c => c.concepto?.toLowerCase() === 'costura')?.valor || 2500);
+        const baseLogistics = Number(baseCosts.find(c => c.concepto?.toLowerCase() === 'logistica')?.valor || 0);
+        let sewingRatePerUnit = baseSewing;
+        if (selectedProd) {
+          const catObj = categories.find(c => String(c.id) === String(selectedProd.category_id));
+          const catName = (catObj?.categoria || catObj?.name || selectedProd.categoria || '').toLowerCase();
+          const matchingRate = workshopRates.find((r: any) => (r.categoria || '').toLowerCase() === catName);
+          if (matchingRate && Number(matchingRate.tarifa) > 0) sewingRatePerUnit = Number(matchingRate.tarifa);
+        }
+        const accessoriesPerUnit = selectedProd
+          ? productAccessoriesList
+              .filter((pa: any) => String(pa.product_id) === String(selectedProd.id))
+              .reduce((acc: number, pa: any) => acc + (Number(pa.cantidad || 1) * Number(pa.accessories?.costo_unitario || 0)), 0)
+          : 0;
+
+        const fabricCostPerUnit = sumRealUnits > 0 ? sumFabricCost / sumRealUnits : 0;
+        const mermaCostPerUnit = sumRealUnits > 0 ? sumMermaCost / sumRealUnits : 0;
+        const totalUnitCost = fabricCostPerUnit + mermaCostPerUnit + sewingRatePerUnit + accessoriesPerUnit + baseLogistics;
+        const salePrice = Number(selectedProd?.precio || 0);
+        const grossProfit = salePrice > 0 ? salePrice - totalUnitCost : 0;
+        const grossMarginPct = salePrice > 0 ? (grossProfit / salePrice) * 100 : 0;
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+            {/* Filtros en Cascada: 1. Referencia -> 2. Color -> Fechas */}
+            <div className="card" style={{ padding: '1.25rem 1.5rem', display: 'flex', gap: '1.15rem', flexWrap: 'wrap', alignItems: 'flex-end', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '16px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1.4, minWidth: '260px' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase' }}>1. Buscar y Escoger Referencia / Prenda</span>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input
+                    type="text"
+                    value={reportProductSearch}
+                    onChange={async e => {
+                      const val = e.target.value;
+                      setReportProductSearch(val);
+                      const q = val.trim().toLowerCase();
+                      if (q) {
+                        let firstMatch = productsList.find(p =>
+                          (p.nombre_producto || '').toLowerCase().includes(q) ||
+                          (p.codigo_referencia || '').toLowerCase().includes(q)
+                        );
+                        if (!firstMatch && q.length >= 2) {
+                          const { data: foundProds } = await supabase
+                            .from('products')
+                            .select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url')
+                            .or(`nombre_producto.ilike.%${q}%,codigo_referencia.ilike.%${q}%`)
+                            .limit(50);
+                          if (foundProds && foundProds.length > 0) {
+                            setProductsList(prev => {
+                              const existingIds = new Set(prev.map(x => String(x.id)));
+                              const news = foundProds.filter(x => !existingIds.has(String(x.id)));
+                              return news.length > 0 ? [...news, ...prev] : prev;
+                            });
+                            firstMatch = foundProds[0];
+                          }
+                        }
+                        if (firstMatch) {
+                          setReportProductId(String(firstMatch.id));
+                          setReportColorId('all');
+                        }
+                      }
+                    }}
+                    placeholder="Buscar por nombre o código..."
+                    style={{ width: '45%', padding: '0.55rem 0.75rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: '600', color: '#0f172a', backgroundColor: 'white' }}
+                  />
+                  <select
+                    value={reportProductId}
+                    onChange={e => {
+                      setReportProductId(e.target.value);
+                      setReportColorId('all');
+                    }}
+                    style={{ width: '55%', padding: '0.6rem 0.85rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.85rem', fontWeight: '750', color: '#0f172a', backgroundColor: 'white' }}
+                  >
+                    <option value="all">Todas las referencias</option>
+                    {productsList
+                      .filter(p => {
+                        const q = reportProductSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (p.nombre_producto || '').toLowerCase().includes(q) || (p.codigo_referencia || '').toLowerCase().includes(q);
+                      })
+                      .map(p => (
+                        <option key={p.id} value={p.id}>
+                          {p.codigo_referencia ? `${p.codigo_referencia} — ` : ''}{p.nombre_producto}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1, minWidth: '180px' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase' }}>2. Escoger Color</span>
+                <select
+                  value={reportColorId}
+                  onChange={e => setReportColorId(e.target.value)}
+                  style={{ padding: '0.6rem 0.85rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.85rem', fontWeight: '750', color: '#0f172a', backgroundColor: 'white' }}
+                >
+                  <option value="all">Todos los colores ({availableColors.length})</option>
+                  {availableColors.map(c => (
+                    <option key={c.id} value={c.id}>{c.nombre_color}</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 0.9, minWidth: '170px' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase' }}>3. Escoger Orden</span>
+                <select
+                  value={reportOrderFilter}
+                  onChange={e => setReportOrderFilter(e.target.value)}
+                  style={{ padding: '0.6rem 0.85rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.85rem', fontWeight: '750', color: '#0f172a', backgroundColor: 'white' }}
+                >
+                  <option value="all">Todas las órdenes ({availableOrderCodes.length})</option>
+                  {availableOrderCodes.map(oc => (
+                    <option key={oc} value={oc}>{oc}</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', width: '150px' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Fecha Inicio</span>
+                <input
+                  type="date"
+                  value={reportStartDate}
+                  onChange={e => setReportStartDate(e.target.value)}
+                  style={{ padding: '0.55rem 0.85rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.85rem', fontWeight: '700', color: '#0f172a', width: '100%' }}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', width: '150px' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Fecha Fin</span>
+                <input
+                  type="date"
+                  value={reportEndDate}
+                  onChange={e => setReportEndDate(e.target.value)}
+                  style={{ padding: '0.55rem 0.85rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.85rem', fontWeight: '700', color: '#0f172a', width: '100%' }}
+                />
+              </div>
+              <button
+                onClick={() => {
+                  setReportProductId('all');
+                  setReportProductSearch('');
+                  setReportColorId('all');
+                  setReportOrderFilter('all');
+                  setReportStartDate('');
+                  setReportEndDate('');
+                }}
+                style={{
+                  padding: '0.65rem 1.15rem', borderRadius: '10px',
+                  border: '1.5px solid #cbd5e1', cursor: 'pointer',
+                  fontSize: '0.82rem', fontWeight: '800',
+                  backgroundColor: 'white', color: '#475569'
+                }}
+              >
+                Limpiar
+              </button>
+            </div>
+
+            {/* Ficha Visual de Descubrimiento del Producto */}
+            {selectedProd && (
+              <div className="card" style={{
+                padding: '1.35rem 1.6rem',
+                borderRadius: '18px',
+                background: 'linear-gradient(135deg, #ffffff 0%, #fdf2f8 100%)',
+                border: '2px solid rgba(183, 11, 80, 0.25)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '1.5rem'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flex: 1, minWidth: '280px' }}>
+                  <div style={{
+                    width: '88px',
+                    height: '88px',
+                    borderRadius: '16px',
+                    overflow: 'hidden',
+                    backgroundColor: '#f1f5f9',
+                    border: '2px solid #fbcfe8',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    boxShadow: '0 8px 20px rgba(128,8,46,0.12)'
+                  }}>
+                    {selectedProd.imagen_url ? (
+                      <img src={selectedProd.imagen_url} alt={selectedProd.nombre_producto} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <Package size={36} color="#B70B50" />
+                    )}
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: '900', color: '#B70B50', backgroundColor: '#fce7f3', padding: '0.2rem 0.65rem', borderRadius: '999px' }}>
+                        {selectedProd.codigo_referencia || 'REF'}
+                      </span>
+                      {reportColorId !== 'all' && (
+                        <span style={{ fontSize: '0.72rem', fontWeight: '900', color: '#0f172a', backgroundColor: 'white', border: '1px solid #cbd5e1', padding: '0.2rem 0.65rem', borderRadius: '999px' }}>
+                          Color: {colorsList.find(c => String(c.id) === String(reportColorId))?.nombre_color || 'Seleccionado'}
+                        </span>
+                      )}
+                      {compositeOrdersCount > 0 && (
+                        <span style={{ fontSize: '0.72rem', fontWeight: '900', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '0.2rem 0.65rem', borderRadius: '999px' }}>
+                          Prenda Compuesta ({compositeItems.length} componentes)
+                        </span>
+                      )}
+                    </div>
+                    <h3 style={{ margin: '0.35rem 0 0.2rem', fontSize: '1.35rem', fontWeight: '950', color: '#0f172a' }}>
+                      {selectedProd.nombre_producto}
+                    </h3>
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: '#475569', fontWeight: '600' }}>
+                      Trazabilidad integral: Corte → Telas y Facturas → Rendimiento → Costo Unitario Real
+                    </p>
+                  </div>
+                </div>
+
+                {/* Desglose rápido Costo Unitario vs Precio Venta */}
+                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ padding: '0.75rem 1.1rem', borderRadius: '14px', backgroundColor: 'white', border: '1px solid #e2e8f0', textAlign: 'right' }}>
+                    <span style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Costo Unitario Real</span>
+                    <strong style={{ fontSize: '1.25rem', fontWeight: '950', color: '#80082E' }}>
+                      ${Math.round(totalUnitCost).toLocaleString('es-CO')}
+                    </strong>
+                    <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748b' }}>
+                      Tela ${Math.round(fabricCostPerUnit).toLocaleString('es-CO')} + Conf. ${Math.round(sewingRatePerUnit).toLocaleString('es-CO')}
+                    </span>
+                  </div>
+                  <div style={{ padding: '0.75rem 1.1rem', borderRadius: '14px', backgroundColor: 'white', border: '1px solid #e2e8f0', textAlign: 'right' }}>
+                    <span style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Precio Venta</span>
+                    <strong style={{ fontSize: '1.25rem', fontWeight: '950', color: '#0f172a' }}>
+                      {salePrice > 0 ? `$${salePrice.toLocaleString('es-CO')}` : 'Sin precio'}
+                    </strong>
+                    <span style={{ display: 'block', fontSize: '0.68rem', color: grossProfit >= 0 ? '#059669' : '#dc2626', fontWeight: '800' }}>
+                      {salePrice > 0 ? `Utilidad: $${Math.round(grossProfit).toLocaleString('es-CO')} (${grossMarginPct.toFixed(1)}%)` : 'Configura precio en Maestros'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 4 Tarjetas KPI */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1.25rem' }}>
+              {[
+                { label: 'Prendas Cortadas / Calidad', value: reportProductId !== 'all' ? `${reportQualityStats.approved.toLocaleString('es-CO')} aprob.` : sumRealUnits.toLocaleString('es-CO'), sub: reportProductId !== 'all' ? `${sumRealUnits.toLocaleString('es-CO')} cortadas (${reportQualityStats.rejected} rech. en calidad)` : `De ${sumPlannedUnits.toLocaleString('es-CO')} planeadas (${sumPlannedUnits > 0 ? Math.round((sumRealUnits / sumPlannedUnits) * 100) : 0}%)`, color: '#80082E', bg: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)', icon: Scissors },
+                { label: 'Telas Consumidas', value: `${sumRealKg.toFixed(1)} kg`, sub: `${sumRealM.toFixed(1)} m reales · Merma ${sumMermaKg.toFixed(1)} kg`, color: '#059669', bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)', icon: Layers },
+                { label: 'Rendimiento Real', value: `${avgYieldKg} uds/kg`, sub: `${avgYieldM} uds/metro · ${rows.length} registros tela/factura`, color: '#2563eb', bg: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)', icon: TrendingUp },
+                { label: 'Costo Total Telas', value: `$${Math.round(sumFabricCost + sumMermaCost).toLocaleString('es-CO')}`, sub: `$${Math.round(fabricCostPerUnit + mermaCostPerUnit).toLocaleString('es-CO')} en tela por prenda`, color: '#B70B50', bg: 'linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%)', icon: DollarSign }
+              ].map((k, idx) => (
+                <div key={idx} className="card" style={{
+                  padding: '1.35rem 1.45rem',
+                  borderRadius: '18px',
+                  background: k.bg,
+                  border: `2px solid ${k.color}45`,
+                  boxShadow: `0 8px 22px -6px ${k.color}30`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '1.1rem'
+                }}>
+                  <div style={{
+                    width: '54px', height: '54px', borderRadius: '15px',
+                    backgroundColor: k.color, color: 'white',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    flexShrink: 0, boxShadow: `0 6px 16px ${k.color}45`
+                  }}>
+                    <k.icon size={26} />
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <span style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k.label}</span>
+                    <h3 style={{ fontSize: '1.65rem', fontWeight: '950', margin: '0.15rem 0', color: k.color, lineHeight: 1.08 }}>{k.value}</h3>
+                    <p style={{ fontSize: '0.72rem', color: '#334155', margin: 0, fontWeight: '700' }}>{k.sub}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desglose de Costeo Unitario del Producto */}
+            <div className="card" style={{ padding: '1.25rem 1.5rem', borderRadius: '18px', border: '1px solid #e2e8f0' }}>
+              <h3 style={{ margin: '0 0 0.85rem', fontSize: '0.98rem', fontWeight: '900', color: '#0f172a' }}>
+                Estructura de Costeo Unitario por Prenda (Descubrimiento de Costos)
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '0.85rem' }}>
+                {[
+                  { label: 'Tela por Prenda', val: fabricCostPerUnit, note: 'Según metros/kilos y factura', color: '#80082E' },
+                  { label: 'Merma / Retazo', val: mermaCostPerUnit, note: `${sumMermaKg.toFixed(1)} kg sobrante`, color: '#d97706' },
+                  { label: 'Confección Satélite', val: sewingRatePerUnit, note: 'Tarifa taller / categoría', color: '#2563eb' },
+                  { label: 'Insumos y Logística', val: accessoriesPerUnit + baseLogistics, note: 'Accesorios + empaque/flete', color: '#475569' },
+                  { label: 'Costo Total Unitario', val: totalUnitCost, note: salePrice > 0 ? `Margen: ${grossMarginPct.toFixed(1)}%` : 'Costo acumulado / ud', color: '#B70B50' }
+                ].map((c, idx) => (
+                  <div key={idx} style={{ padding: '0.9rem 1rem', borderRadius: '12px', backgroundColor: '#f8fafc', border: `1.5px solid ${c.color}30` }}>
+                    <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>{c.label}</span>
+                    <div style={{ fontSize: '1.25rem', fontWeight: '950', color: c.color, margin: '0.2rem 0' }}>
+                      ${Math.round(c.val).toLocaleString('es-CO')}
+                    </div>
+                    <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: '600' }}>{c.note}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Cruce con Inventario Real de Producto Terminado */}
+            {reportProductId !== 'all' && (() => {
+              const selectedColorObj = reportColorId !== 'all' ? colorsList.find(c => String(c.id) === String(reportColorId)) : null;
+              const filteredGarments = reportGarments.filter((g: any) => {
+                if (reportColorId === 'all') return true;
+                if (g.color_id && String(g.color_id) === String(reportColorId)) return true;
+                if (selectedColorObj?.nombre_color && String(g.color_name || '').toLowerCase() === String(selectedColorObj.nombre_color).toLowerCase()) return true;
+                return false;
+              });
+              const invMap: Record<string, { warehouse: string; color: string; disponible: number; vendida: number; otros: number; total: number }> = {};
+              filteredGarments.forEach((g: any) => {
+                const whObj = warehousesList.find(w => String(w.id) === String(g.warehouse_id));
+                const whName = whObj?.name || whObj?.nombre || (g.warehouse_id ? 'Bodega' : 'Sin bodega');
+                const colName = g.color_name || 'Sin color';
+                const k = `${whName}__${colName}`;
+                if (!invMap[k]) invMap[k] = { warehouse: whName, color: colName, disponible: 0, vendida: 0, otros: 0, total: 0 };
+                const st = String(g.status || '').toLowerCase();
+                if (st === 'disponible' || st === 'en_bodega' || st === 'aprobada') invMap[k].disponible += 1;
+                else if (st === 'vendida' || st === 'despachada') invMap[k].vendida += 1;
+                else invMap[k].otros += 1;
+                invMap[k].total += 1;
+              });
+              const invRows = Object.values(invMap).sort((a, b) => b.total - a.total);
+              return (
+                <div className="card" style={{ padding: '1.25rem', borderRadius: '18px', border: '1px solid #cbd5e1', overflowX: 'auto' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                    <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: '900', color: '#0f172a' }}>
+                      Cruce con Inventario Real de Producto Terminado ({filteredGarments.length} prendas registradas)
+                    </h3>
+                    {reportLoading && <span style={{ fontSize: '0.76rem', color: '#B70B50', fontWeight: '700' }}>Consultando inventario y cortes...</span>}
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                        <th style={{ padding: '0.6rem' }}>Bodega</th>
+                        <th style={{ padding: '0.6rem' }}>Color</th>
+                        <th style={{ padding: '0.6rem', textAlign: 'right' }}>Disponibles</th>
+                        <th style={{ padding: '0.6rem', textAlign: 'right' }}>Vendidas / Despachadas</th>
+                        <th style={{ padding: '0.6rem', textAlign: 'right' }}>Otros / Rechazo / Proceso</th>
+                        <th style={{ padding: '0.6rem', textAlign: 'right' }}>Total Prendas</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invRows.length === 0 ? (
+                        <tr><td colSpan={6} style={{ padding: '1.25rem', textAlign: 'center', color: '#64748b' }}>Sin prendas registradas en inventario terminado para este filtro.</td></tr>
+                      ) : invRows.map((ir, idx) => (
+                        <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '0.6rem', fontWeight: '800' }}>{ir.warehouse}</td>
+                          <td style={{ padding: '0.6rem', fontWeight: '700' }}>{ir.color}</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: '800', color: '#059669' }}>{ir.disponible}</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: '700', color: '#2563eb' }}>{ir.vendida}</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right', color: '#d97706', fontWeight: '700' }}>{ir.otros}</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: '900', color: '#0f172a' }}>{ir.total}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+
+            {/* Descubrimiento de Prendas Compuestas */}
+            {compositeItems.length > 0 && (
+              <div className="card" style={{ padding: '1.25rem', borderRadius: '18px', border: '1px solid #fed7aa', backgroundColor: '#fffaf5', overflowX: 'auto' }}>
+                <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.98rem', fontWeight: '900', color: '#9a3412' }}>
+                  Prendas Compuestas Vinculadas (Telas Primarias y Secundarias)
+                </h3>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '2px solid #fed7aa', textAlign: 'left', color: '#7c2d12', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                      <th style={{ padding: '0.6rem' }}>Prenda</th>
+                      <th style={{ padding: '0.6rem' }}>Tela</th>
+                      <th style={{ padding: '0.6rem' }}>Factura</th>
+                      <th style={{ padding: '0.6rem', textAlign: 'right' }}>Prendas</th>
+                      <th style={{ padding: '0.6rem', textAlign: 'right' }}>Consumo (m / kg)</th>
+                      <th style={{ padding: '0.6rem', textAlign: 'right' }}>Rendimiento</th>
+                      <th style={{ padding: '0.6rem', textAlign: 'right' }}>Costo Tela</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {compositeItems.map((ci, idx) => {
+                      const yKg = ci.kilosReal > 0 ? (ci.unitsReal / ci.kilosReal).toFixed(2) : '0.00';
+                      return (
+                        <tr key={idx} style={{ borderBottom: '1px solid #ffedd5' }}>
+                          <td style={{ padding: '0.6rem', fontWeight: '800' }}>{ci.productName}</td>
+                          <td style={{ padding: '0.6rem', fontWeight: '700' }}>{ci.fabricName}</td>
+                          <td style={{ padding: '0.6rem', fontWeight: '700', color: '#475569' }}>{ci.invoice}</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: '800' }}>{ci.unitsReal.toLocaleString('es-CO')}</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right' }}>{ci.metersReal.toFixed(1)} m / {ci.kilosReal.toFixed(1)} kg</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: '700', color: '#B70B50' }}>{yKg} uds/kg</td>
+                          <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: '800', color: '#80082E' }}>${Math.round(ci.fabricCost).toLocaleString('es-CO')}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Tabla Maestra por Prenda, Tela y Factura */}
+            <div className="card" style={{ padding: '1.25rem', borderRadius: '18px', overflowX: 'auto' }}>
+              <h3 style={{ margin: '0 0 1rem', fontSize: '1rem', fontWeight: '900', color: '#0f172a' }}>
+                Consumo, Facturas y Rendimiento por Prenda y Tela
+              </h3>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '0.73rem', textTransform: 'uppercase' }}>
+                    <th style={{ padding: '0.75rem' }}>Prenda</th>
+                    <th style={{ padding: '0.75rem' }}>Tela</th>
+                    <th style={{ padding: '0.75rem' }}>Factura Proveedor</th>
+                    <th style={{ padding: '0.75rem', textAlign: 'right' }}>Prendas (Real / Plan)</th>
+                    <th style={{ padding: '0.75rem', textAlign: 'right' }}>Kilos (Real / Plan)</th>
+                    <th style={{ padding: '0.75rem', textAlign: 'right' }}>Metros (Real / Plan)</th>
+                    <th style={{ padding: '0.75rem', textAlign: 'right' }}>Rendimiento</th>
+                    <th style={{ padding: '0.75rem', textAlign: 'right' }}>Costo Tela ($ / ud)</th>
+                    <th style={{ padding: '0.75rem' }}>Orden</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr><td colSpan={9} style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>No hay registros para la combinación seleccionada.</td></tr>
+                  ) : rows.map((r, i) => {
+                    const yKg = r.realKg > 0 ? (r.realUnits / r.realKg).toFixed(2) : '0.00';
+                    const mPerUnit = r.realUnits > 0 ? (r.realM / r.realUnits).toFixed(2) : '0.00';
+                    const costUnit = r.realUnits > 0 ? (r.fabricCostReal / r.realUnits) : 0;
+                    return (
+                      <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '0.75rem', fontWeight: '800' }}>{r.productName}</td>
+                        <td style={{ padding: '0.75rem', fontWeight: '700', color: '#334155' }}>{r.fabricName}</td>
+                        <td style={{ padding: '0.75rem', fontWeight: '800', color: '#0f172a' }}>{r.invoice}</td>
+                        <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: '800', color: '#0f172a' }}>
+                          {r.realUnits.toLocaleString('es-CO')} <span style={{ color: '#94a3b8', fontWeight: '600' }}>/ {r.plannedUnits.toLocaleString('es-CO')}</span>
+                        </td>
+                        <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: '700' }}>
+                          {r.realKg.toFixed(1)} <span style={{ color: '#94a3b8', fontWeight: '500' }}>/ {r.plannedKg.toFixed(1)} kg</span>
+                        </td>
+                        <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: '700' }}>
+                          {r.realM.toFixed(1)} <span style={{ color: '#94a3b8', fontWeight: '500' }}>/ {r.plannedM.toFixed(1)} m</span>
+                        </td>
+                        <td style={{ padding: '0.75rem', textAlign: 'right' }}>
+                          <span style={{ padding: '0.25rem 0.65rem', borderRadius: '999px', backgroundColor: '#fce7f3', color: '#B70B50', fontWeight: '900', fontSize: '0.75rem' }}>
+                            {yKg} uds/kg · {mPerUnit} m/ud
+                          </span>
+                        </td>
+                        <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: '800', color: '#80082E' }}>
+                          ${Math.round(r.fabricCostReal).toLocaleString('es-CO')}
+                          <span style={{ display: 'block', fontSize: '0.7rem', color: '#64748b', fontWeight: '600' }}>
+                            ${Math.round(costUnit).toLocaleString('es-CO')} / prenda
+                          </span>
+                        </td>
+                        <td style={{ padding: '0.75rem', fontWeight: '800', fontSize: '0.78rem', color: '#475569' }}>
+                          {Array.from(r.orders).join(', ')}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Workshop Alerts Modal ───────────────────────────────────────────── */}
       {showWorkshopAlertsModal && (

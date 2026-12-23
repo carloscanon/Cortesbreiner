@@ -7,7 +7,7 @@ import {
   Plus, Search, Trash2, X, Loader2, AlertTriangle, 
   Scissors, Layers, Info, ArrowRight, Factory, Droplets, Printer, Download,
   ChevronRight, Package, Palette, Activity, CheckCircle, Code, RefreshCw,
-  RotateCcw
+  RotateCcw, MoreVertical
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -41,6 +41,28 @@ export default function OrdersPage() {
   const [filterType, setFilterType] = useState('all'); 
   const [searchQuery, setSearchQuery] = useState('');
   const [ordersPage, setOrdersPage] = useState(0);
+  const [breiner2, setBreiner2] = useState(false);
+  const [pageSize, setPageSize] = useState(10);
+  const [filterBrand, setFilterBrand] = useState('');
+  const [filterDateRange, setFilterDateRange] = useState('');
+  const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.from('company_params').select('value').eq('name', 'quality_modern_view').maybeSingle().then(({ data: p }) => {
+      if (p?.value === 'true') {
+        setBreiner2(true);
+        setPageSize(5);
+      }
+    });
+    const onSwitchChange = (e: Event) => {
+      const enabled = Boolean((e as CustomEvent<boolean>).detail);
+      setBreiner2(enabled);
+      setPageSize(enabled ? 5 : 10);
+      setOrdersPage(0);
+    };
+    window.addEventListener('quality-modern-view-changed', onSwitchChange);
+    return () => window.removeEventListener('quality-modern-view-changed', onSwitchChange);
+  }, []);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
   const [viewingOrder, setViewingOrder] = useState<any | null>(null);
@@ -1673,6 +1695,21 @@ export default function OrdersPage() {
   };
 
   const filteredOrders = data.filter(order => {
+    if (filterType !== 'all') {
+      if (filterType === 'Cortado') {
+        if (order.status !== 'Cortado' && order.status !== 'Completada' && order.status !== 'Terminada') return false;
+      } else if (order.status !== filterType) {
+        return false;
+      }
+    }
+    if (filterBrand && (order.brand || '') !== filterBrand) return false;
+    if (filterDateRange && order.created_at) {
+      const createdMs = new Date(order.created_at).getTime();
+      const nowMs = Date.now();
+      if (filterDateRange === 'today' && new Date(order.created_at).toDateString() !== new Date().toDateString()) return false;
+      if (filterDateRange === '7d' && nowMs - createdMs > 7 * 86400000) return false;
+      if (filterDateRange === '30d' && nowMs - createdMs > 30 * 86400000) return false;
+    }
     const query = searchQuery.toLowerCase().trim();
     if (!query) return true;
     return (
@@ -1682,17 +1719,20 @@ export default function OrdersPage() {
     );
   });
 
+  const uniqueBrands = Array.from(new Set(data.map((o: any) => (o.brand || '').trim()).filter(Boolean))).sort() as string[];
+
   const stats = {
     total: data.length,
     planeada: data.filter(o => o.status === 'Planeada').length,
     enCorte: data.filter(o => o.status === 'En Corte').length,
-    cortado: data.filter(o => o.status === 'Cortado' || o.status === 'Completada').length
+    cortado: data.filter(o => o.status === 'Cortado' || o.status === 'Completada' || o.status === 'Terminada').length
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', padding: '1rem', backgroundColor: '#fcfcfc', minHeight: '100vh' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: breiner2 ? '1.25rem' : '2rem', padding: '1rem', backgroundColor: breiner2 ? 'transparent' : '#fcfcfc', minHeight: '100vh' }}>
       
-      {/* Dashboard Summary */}
+      {/* Dashboard Summary (solo vista clásica) */}
+      {!breiner2 && (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem' }}>
         {[
           { label: 'Total Órdenes', value: stats.total, color: '#80082E', icon: Package },
@@ -1711,19 +1751,63 @@ export default function OrdersPage() {
           </div>
         ))}
       </div>
+      )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Etapa de Producción
-          </span>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Scissors size={24} style={{ transform: 'rotate(-45deg)' }} />
-            </div>
-            Órdenes de Corte
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>Gestión, trazabilidad y control de consumo textil.</p>
+      <div style={breiner2 ? {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '1rem',
+        padding: '1.35rem 1.75rem',
+        borderRadius: '18px',
+        position: 'relative',
+        overflow: 'hidden',
+        backgroundColor: '#3a041d',
+        boxShadow: '0 10px 28px rgba(72, 4, 34, 0.28)',
+        border: '1px solid rgba(255,255,255,0.16)'
+      } : { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        {breiner2 && (
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: 'linear-gradient(90deg, rgba(48,4,26,0.76) 0%, rgba(157,23,77,0.12) 55%, rgba(48,4,26,0.45) 100%), url(/images/textile-fashion-bg.jpg)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            filter: 'brightness(1.42) contrast(1.18) saturate(1.3)',
+            pointerEvents: 'none',
+            zIndex: 0
+          }} />
+        )}
+        <div style={breiner2 ? { display: 'flex', alignItems: 'center', gap: '1rem', position: 'relative', zIndex: 1 } : undefined}>
+          {breiner2 ? (
+            <>
+              <div style={{ width: '54px', height: '54px', background: 'linear-gradient(135deg, #f43f5e 0%, #db2777 50%, #be185d 100%)', borderRadius: '14px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 16px rgba(219, 39, 119, 0.4)' }}>
+                <Scissors size={26} style={{ transform: 'rotate(-45deg)' }} />
+              </div>
+              <div>
+                <h1 style={{ fontSize: '1.65rem', fontWeight: '900', margin: 0, color: 'white', letterSpacing: '-0.02em' }}>
+                  Órdenes de Corte
+                </h1>
+                <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.86rem', margin: '0.15rem 0 0', fontWeight: '500' }}>
+                  Gestión, trazabilidad y control de consumo textil
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Etapa de Producción
+              </span>
+              <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Scissors size={24} style={{ transform: 'rotate(-45deg)' }} />
+                </div>
+                Órdenes de Corte
+              </h1>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>Gestión, trazabilidad y control de consumo textil.</p>
+            </>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '1rem' }}>
           <button className="btn btn-secondary" onClick={fetchData}><Activity size={18} /> Actualizar</button>
@@ -1771,26 +1855,157 @@ export default function OrdersPage() {
         </div>
       </div>
 
+      {/* KPIs Ejecutivos Breiner 2.0 */}
+      {breiner2 && (() => {
+        const totalOrds = stats.total;
+        const planCount = stats.planeada;
+        const cutCount = stats.enCorte;
+        const doneCount = stats.cortado;
+        return (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1.15rem' }}>
+            <div className="card" style={{ padding: '1.45rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                <div>
+                  <p style={{ fontSize: '0.76rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Órdenes</p>
+                  <h3 style={{ fontSize: '2.55rem', fontWeight: '950', margin: '0.2rem 0', color: '#0f172a', lineHeight: 1, letterSpacing: '-0.03em' }}>{totalOrds}</h3>
+                  <p style={{ fontSize: '0.74rem', fontWeight: '700', color: '#2563eb', margin: 0 }}>En historial activo</p>
+                </div>
+                <div style={{ width: '58px', height: '58px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #93c5fd', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(37, 99, 235, 0.16)' }}>
+                  <Scissors size={28} />
+                </div>
+              </div>
+              <div style={{ height: '6px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.7)' }}>
+                <div style={{ width: '100%', height: '100%', backgroundColor: '#2563eb', borderRadius: '999px' }} />
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: '1.45rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                <div>
+                  <p style={{ fontSize: '0.76rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Planeadas</p>
+                  <h3 style={{ fontSize: '2.55rem', fontWeight: '950', margin: '0.2rem 0', color: '#0f172a', lineHeight: 1, letterSpacing: '-0.03em' }}>{planCount}</h3>
+                  <p style={{ fontSize: '0.74rem', fontWeight: '700', color: '#d97706', margin: 0 }}>{totalOrds > 0 ? Math.round((planCount / totalOrds) * 100) : 0}% listas para mesa</p>
+                </div>
+                <div style={{ width: '58px', height: '58px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #fbbf24', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(217, 119, 6, 0.16)' }}>
+                  <Layers size={28} />
+                </div>
+              </div>
+              <div style={{ height: '6px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.7)' }}>
+                <div style={{ width: `${totalOrds > 0 ? (planCount / totalOrds) * 100 : 0}%`, height: '100%', backgroundColor: '#d97706', borderRadius: '999px' }} />
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: '1.45rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                <div>
+                  <p style={{ fontSize: '0.76rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>En Corte</p>
+                  <h3 style={{ fontSize: '2.55rem', fontWeight: '950', margin: '0.2rem 0', color: '#0f172a', lineHeight: 1, letterSpacing: '-0.03em' }}>{cutCount}</h3>
+                  <p style={{ fontSize: '0.74rem', fontWeight: '700', color: '#e11d48', margin: 0 }}>{totalOrds > 0 ? Math.round((cutCount / totalOrds) * 100) : 0}% en proceso físico</p>
+                </div>
+                <div style={{ width: '58px', height: '58px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #fda4af', color: '#e11d48', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(225, 29, 72, 0.16)' }}>
+                  <Activity size={28} />
+                </div>
+              </div>
+              <div style={{ height: '6px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.7)' }}>
+                <div style={{ width: `${totalOrds > 0 ? (cutCount / totalOrds) * 100 : 0}%`, height: '100%', backgroundColor: '#e11d48', borderRadius: '999px' }} />
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: '1.45rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                <div>
+                  <p style={{ fontSize: '0.76rem', fontWeight: '800', color: '#475569', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Cortadas</p>
+                  <h3 style={{ fontSize: '2.55rem', fontWeight: '950', margin: '0.2rem 0', color: '#0f172a', lineHeight: 1, letterSpacing: '-0.03em' }}>{doneCount}</h3>
+                  <p style={{ fontSize: '0.74rem', fontWeight: '700', color: '#16a34a', margin: 0 }}>{totalOrds > 0 ? Math.round((doneCount / totalOrds) * 100) : 0}% completadas</p>
+                </div>
+                <div style={{ width: '58px', height: '58px', borderRadius: '16px', backgroundColor: 'rgba(255,255,255,0.94)', border: '2px solid #86efac', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 6px 14px rgba(22, 163, 74, 0.16)' }}>
+                  <CheckCircle size={28} />
+                </div>
+              </div>
+              <div style={{ height: '6px', borderRadius: '999px', overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.7)' }}>
+                <div style={{ width: `${totalOrds > 0 ? (doneCount / totalOrds) * 100 : 0}%`, height: '100%', backgroundColor: '#16a34a', borderRadius: '999px' }} />
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Tabs Filtros */}
-      <div style={{ display: 'flex', gap: '1rem', backgroundColor: 'white', padding: '0.5rem', borderRadius: '12px', width: 'fit-content', border: '1px solid var(--border)' }}>
-        {['all', 'Planeada', 'En Corte', 'Cortado'].map(state => (
-          <button key={state} onClick={() => setFilterType(state === 'all' ? 'all' : state)} 
-            className="btn" 
-            style={{ 
-              borderRadius: '8px', 
-              padding: '0.5rem 1.25rem',
-              backgroundColor: (filterType === state || (state === 'all' && filterType === 'all')) ? 'var(--primary)' : 'transparent',
-              color: (filterType === state || (state === 'all' && filterType === 'all')) ? 'white' : 'var(--text)',
-              border: 'none',
-              fontWeight: '700'
-            }}>
-            {state === 'all' ? 'Todas' : state}
-          </button>
-        ))}
+      <div style={{ display: 'flex', gap: '0.6rem', backgroundColor: breiner2 ? 'transparent' : 'white', padding: breiner2 ? '0' : '0.5rem', borderRadius: '12px', width: 'fit-content', border: breiner2 ? 'none' : '1px solid var(--border)', flexWrap: 'wrap' }}>
+        {['all', 'Planeada', 'En Corte', 'Cortado'].map(state => {
+          const active = filterType === state || (state === 'all' && filterType === 'all');
+          return (
+            <button key={state} onClick={() => { setFilterType(state === 'all' ? 'all' : state); setOrdersPage(0); }}
+              className="btn"
+              style={{
+                borderRadius: '10px',
+                padding: '0.52rem 1.1rem',
+                backgroundColor: active ? '#74082a' : 'white',
+                color: active ? 'white' : '#334155',
+                border: active ? 'none' : '1px solid #e2e8f0',
+                fontWeight: active ? '800' : '600',
+                fontSize: '0.82rem',
+                boxShadow: active ? '0 4px 10px rgba(116, 8, 42, 0.2)' : 'none'
+              }}>
+              {state === 'all' ? 'Todas' : state}
+            </button>
+          );
+        })}
       </div>
 
       {/* Tabla Principal */}
-      <div className="card" style={{ padding: '0', overflow: 'hidden', border: '1px solid var(--border)' }}>
+      <div className="card" style={{ padding: '0', overflow: 'hidden', border: '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: 'white' }}>
+        {breiner2 ? (
+          <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #e2e8f0', backgroundColor: 'white', display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ position: 'relative', flex: '1 1 240px' }}>
+              <Search size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+              <input
+                type="text"
+                placeholder="Buscar por código, cliente o marca..."
+                value={searchQuery}
+                onChange={e => { setSearchQuery(e.target.value); setOrdersPage(0); }}
+                style={{ width: '100%', padding: '0.56rem 1rem 0.56rem 2.4rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.82rem', backgroundColor: '#f8fafc', color: '#0f172a' }}
+              />
+            </div>
+            <select
+              value={filterType}
+              onChange={e => { setFilterType(e.target.value); setOrdersPage(0); }}
+              style={{ padding: '0.56rem 0.85rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.8rem', fontWeight: '600', color: '#334155', backgroundColor: 'white', cursor: 'pointer' }}
+            >
+              <option value="all">Todos los Estados</option>
+              <option value="Planeada">Planeada</option>
+              <option value="En Corte">En Corte</option>
+              <option value="Cortado">Cortado</option>
+            </select>
+            <select
+              value={filterBrand}
+              onChange={e => { setFilterBrand(e.target.value); setOrdersPage(0); }}
+              style={{ padding: '0.56rem 0.85rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.8rem', fontWeight: '600', color: '#334155', backgroundColor: 'white', cursor: 'pointer', maxWidth: '185px' }}
+            >
+              <option value="">Todas las Marcas</option>
+              {uniqueBrands.map(b => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+            <select
+              value={filterDateRange}
+              onChange={e => { setFilterDateRange(e.target.value); setOrdersPage(0); }}
+              style={{ padding: '0.56rem 0.85rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.8rem', fontWeight: '600', color: '#334155', backgroundColor: 'white', cursor: 'pointer' }}
+            >
+              <option value="">Rango de Fechas</option>
+              <option value="today">Hoy</option>
+              <option value="7d">Últimos 7 días</option>
+              <option value="30d">Últimos 30 días</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => { setSearchQuery(''); setFilterType('all'); setFilterBrand(''); setFilterDateRange(''); setOrdersPage(0); }}
+              style={{ padding: '0.56rem 0.9rem', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: 'white', color: '#334155', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+            >
+              <RotateCcw size={14} /> Limpiar
+            </button>
+          </div>
+        ) : (
         <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border)', backgroundColor: '#fcfcfc' }}>
           <div style={{ position: 'relative', width: '400px' }}>
             <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
@@ -1803,24 +2018,154 @@ export default function OrdersPage() {
             />
           </div>
         </div>
+        )}
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: breiner2 ? '0.82rem' : undefined }}>
             <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', backgroundColor: '#f8fafc' }}>
-                <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Cód. Interno</th>
-                <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Fecha</th>
-                <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Cliente / Marca</th>
-                <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Capas</th>
-                <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Kilos</th>
-                <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Estado</th>
-                <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', textAlign: 'right' }}>Acciones</th>
-              </tr>
+              {breiner2 ? (
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#475569', fontSize: '0.73rem', fontWeight: '700' }}>
+                  <th style={{ padding: '0.8rem 0.6rem 0.8rem 1.25rem', width: '32px' }}><input type="checkbox" aria-label="Seleccionar todos" /></th>
+                  <th style={{ padding: '0.8rem 0.75rem' }}>Orden</th>
+                  <th style={{ padding: '0.8rem 0.75rem' }}>Cliente / Marca</th>
+                  <th style={{ padding: '0.8rem 0.6rem', textAlign: 'right' }}>Capas</th>
+                  <th style={{ padding: '0.8rem 0.6rem', textAlign: 'right' }}>Kilos</th>
+                  <th style={{ padding: '0.8rem 0.6rem', textAlign: 'center' }}>Avance</th>
+                  <th style={{ padding: '0.8rem 0.75rem' }}>Estado</th>
+                  <th style={{ padding: '0.8rem 0.75rem' }}>Fecha</th>
+                  <th style={{ padding: '0.8rem 1.25rem 0.8rem 0.75rem', textAlign: 'right' }}>Acciones</th>
+                </tr>
+              ) : (
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', backgroundColor: '#f8fafc' }}>
+                  <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Cód. Interno</th>
+                  <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Fecha</th>
+                  <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Cliente / Marca</th>
+                  <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Capas</th>
+                  <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Kilos</th>
+                  <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Estado</th>
+                  <th style={{ padding: '1.25rem 1.5rem', fontSize: '0.7rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', textAlign: 'right' }}>Acciones</th>
+                </tr>
+              )}
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} style={{ padding: '5rem', textAlign: 'center' }}><Loader2 className="animate-spin" size={48} style={{ color: 'var(--primary)', opacity: 0.5 }} /></td></tr>
+                <tr><td colSpan={breiner2 ? 9 : 7} style={{ padding: '5rem', textAlign: 'center' }}><Loader2 className="animate-spin" size={48} style={{ color: 'var(--primary)', opacity: 0.5 }} /></td></tr>
+              ) : breiner2 ? (
+                filteredOrders.slice(ordersPage * pageSize, (ordersPage + 1) * pageSize).map(order => {
+                  const cutsLayers = order.cuts?.reduce((acc: number, c: any) => acc + (c.layers || 0), 0) || 0;
+                  const finalLayers = cutsLayers > 0 ? cutsLayers : (order.capas_proyectadas || 0);
+                  const cutsKilos = order.cuts?.reduce((acc: number, c: any) => acc + (c.kilos || 0), 0) || 0;
+                  const finalKilos = cutsKilos > 0 ? cutsKilos : (Number(order.total_kilos_proyectados) || 0);
+                  const isCancelled = order.status === 'Cerrada' && (order.observaciones || '').includes('ORDEN ANULADA POR SUPERADMINISTRADOR');
+                  const statusLabel = isCancelled ? 'Anulada' : (order.status || 'Planeada');
+                  const pct = isCancelled ? 0 : order.status === 'Cortado' || order.status === 'Completada' || order.status === 'Terminada' ? 100 : order.status === 'En Corte' ? 60 : 20;
+                  const stColors = isCancelled
+                    ? { bg: '#fee2e2', color: '#dc2626', border: '#fecaca', dot: '#dc2626' }
+                    : order.status === 'Planeada'
+                      ? { bg: '#eff6ff', color: '#1d4ed8', border: '#dbeafe', dot: '#2563eb' }
+                      : order.status === 'En Corte'
+                        ? { bg: '#fef3c7', color: '#b45309', border: '#fde68a', dot: '#d97706' }
+                        : { bg: '#dcfce7', color: '#15803d', border: '#bbf7d0', dot: '#16a34a' };
+                  return (
+                    <tr
+                      key={order.id}
+                      style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}
+                      onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#f8fafc'; }}
+                      onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'white'; }}
+                    >
+                      <td style={{ padding: '0.85rem 0.6rem 0.85rem 1.25rem' }}><input type="checkbox" aria-label={order.internal_code} /></td>
+                      <td style={{ padding: '0.85rem 0.75rem' }}>
+                        <div style={{ fontWeight: '900', color: order.internal_code?.startsWith('CMP') ? '#1d4ed8' : '#74082a', fontSize: '0.86rem' }}>
+                          {order.internal_code}
+                        </div>
+                        {order.internal_code?.startsWith('CMP-P-') && (
+                          <span style={{ fontSize: '0.66rem', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '0.1rem 0.45rem', borderRadius: '6px', display: 'inline-block', marginTop: '0.15rem' }}>
+                            Prenda Compuesta • Primaria
+                          </span>
+                        )}
+                        {order.internal_code?.startsWith('CMP-S-') && (
+                          <span style={{ fontSize: '0.66rem', fontWeight: '800', color: '#b45309', backgroundColor: '#fef3c7', padding: '0.1rem 0.45rem', borderRadius: '6px', display: 'inline-block', marginTop: '0.15rem' }}>
+                            Compuesta • Secundaria {order.parent_primary_code ? `(${order.parent_primary_code})` : ''}
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ padding: '0.75rem 0.75rem' }}>
+                        <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '0.84rem' }}>{order.client_name || '—'}</div>
+                        <div style={{ fontSize: '0.72rem', fontWeight: '600', color: '#64748b' }}>{order.brand || 'Sin marca'}</div>
+                      </td>
+                      <td style={{ padding: '0.75rem 0.6rem', textAlign: 'right', fontWeight: '800', color: '#0f172a', fontSize: '0.84rem' }}>{finalLayers}</td>
+                      <td style={{ padding: '0.75rem 0.6rem', textAlign: 'right', fontWeight: '800', color: '#334155', fontSize: '0.84rem' }}>{finalKilos.toFixed(1)} kg</td>
+                      <td style={{ padding: '0.75rem 0.6rem', textAlign: 'center' }}>
+                        <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '38px', height: '38px' }}>
+                          <svg width="38" height="38" viewBox="0 0 38 38" style={{ transform: 'rotate(-90deg)' }}>
+                            <circle cx="19" cy="19" r="15" fill="none" stroke="#e2e8f0" strokeWidth="3.5" />
+                            <circle cx="19" cy="19" r="15" fill="none" stroke={pct === 100 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#3b82f6'} strokeWidth="3.5" strokeDasharray={94.2} strokeDashoffset={94.2 - (94.2 * pct) / 100} strokeLinecap="round" />
+                          </svg>
+                          <span style={{ position: 'absolute', fontSize: '0.66rem', fontWeight: '800', color: '#0f172a' }}>{pct}%</span>
+                        </div>
+                      </td>
+                      <td style={{ padding: '0.75rem 0.75rem', whiteSpace: 'nowrap' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', padding: '0.24rem 0.6rem', borderRadius: '999px', backgroundColor: stColors.bg, color: stColors.color, border: `1px solid ${stColors.border}`, fontWeight: '700' }}>
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: stColors.dot }} />
+                          {statusLabel}
+                        </span>
+                      </td>
+                      <td style={{ padding: '0.75rem 0.75rem', color: '#475569', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                        {order.created_at ? new Date(order.created_at).toLocaleDateString('es-CO') : '—'}
+                      </td>
+                      <td style={{ padding: '0.75rem 1.25rem 0.75rem 0.75rem', textAlign: 'right', whiteSpace: 'nowrap', position: 'relative' }}>
+                        <div style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const { data: cuts } = await supabase.from('cuts').select('*, cut_sizes(*)').eq('order_id', order.id);
+                              setViewCuts(cuts || []);
+                              setViewingOrder(order);
+                            }}
+                            style={{ padding: '0.42rem 0.95rem', fontSize: '0.75rem', fontWeight: '800', backgroundColor: '#74082a', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
+                          >
+                            Ver Detalle
+                          </button>
+                          {(isAdmin || isSuperAdmin) && (
+                            <button
+                              type="button"
+                              onClick={() => setOpenRowMenuId(prev => prev === order.id ? null : order.id)}
+                              style={{ padding: '0.35rem', backgroundColor: 'transparent', color: '#64748b', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex' }}
+                              title="Más acciones"
+                            >
+                              <MoreVertical size={16} />
+                            </button>
+                          )}
+                        </div>
+                        {openRowMenuId === order.id && (
+                          <div style={{ position: 'absolute', right: '1.25rem', top: '100%', zIndex: 30, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '10px', boxShadow: '0 10px 25px rgba(15,23,42,0.12)', padding: '0.35rem', minWidth: '175px', textAlign: 'left' }}>
+                            {isAdmin && (order.status === 'Cortado' || order.status === 'Completada') && (
+                              <button type="button" onClick={() => { setOpenRowMenuId(null); handleRevertOrder(order.id, order.internal_code); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#d97706', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <RotateCcw size={14} /> Revertir a En Corte
+                              </button>
+                            )}
+                            {isSuperAdmin && (
+                              <button type="button" onClick={() => { setOpenRowMenuId(null); handleRevertToPlaneada(order.id, order.internal_code); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#7c3aed', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <RotateCcw size={14} /> {order.status === 'Planeada' ? 'Limpiar' : 'Revertir a Planeada'}
+                              </button>
+                            )}
+                            {isSuperAdmin && !isCancelled && (
+                              <button type="button" onClick={() => { setOpenRowMenuId(null); handleCancelOrder(order.id, order.internal_code); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#dc2626', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <X size={14} /> Anular Orden
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <button type="button" onClick={() => { setOpenRowMenuId(null); handleDeleteOrder(order.id, order.internal_code); }} style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.76rem', fontWeight: '600', color: '#ef4444', backgroundColor: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <Trash2 size={14} /> Eliminar Orden
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
-                filteredOrders.slice(ordersPage * 10, (ordersPage + 1) * 10).map(order => (
+                filteredOrders.slice(ordersPage * (breiner2 ? pageSize : 10), (ordersPage + 1) * (breiner2 ? pageSize : 10)).map(order => (
                   <tr key={order.id} style={{ borderBottom: '1px solid var(--border)', transition: 'background 0.2s' }} className="hover-row">
                     <td style={{ padding: '1rem 1.5rem' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
@@ -1998,32 +2343,89 @@ export default function OrdersPage() {
             </tbody>
           </table>
         </div>
-        {filteredOrders.length > 10 && (
-          <div style={{ padding: '0.85rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', borderTop: '1px solid var(--border)' }}>
-            <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: '600' }}>
-              Mostrando {ordersPage * 10 + 1} - {Math.min((ordersPage + 1) * 10, filteredOrders.length)} de {filteredOrders.length} órdenes
-            </span>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button
-                onClick={() => setOrdersPage(p => Math.max(0, p - 1))}
-                disabled={ordersPage === 0}
-                style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: ordersPage === 0 ? '#f1f5f9' : 'white', color: '#334155', cursor: ordersPage === 0 ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
-              >
-                Anterior
-              </button>
-              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155', display: 'flex', alignItems: 'center', padding: '0 0.25rem' }}>
-                Pág. {ordersPage + 1} de {Math.ceil(filteredOrders.length / 10)}
+        {(breiner2 ? filteredOrders.length > 0 : filteredOrders.length > 10) && (() => {
+          const effSize = breiner2 ? pageSize : 10;
+          const totalPages = Math.max(1, Math.ceil(filteredOrders.length / effSize));
+          const safePage = Math.min(ordersPage, totalPages - 1);
+          const startBtn = Math.max(0, Math.min(safePage - 2, totalPages - 5));
+          const btnCount = Math.min(5, totalPages);
+          return (
+            <div style={{ padding: '0.9rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: breiner2 ? 'white' : '#f8fafc', borderTop: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: '600' }}>
+                Mostrando <strong style={{ color: '#0f172a' }}>{safePage * effSize + 1} - {Math.min((safePage + 1) * effSize, filteredOrders.length)}</strong> de <strong style={{ color: '#0f172a' }}>{filteredOrders.length}</strong> órdenes
               </span>
-              <button
-                onClick={() => setOrdersPage(p => Math.min(Math.ceil(filteredOrders.length / 10) - 1, p + 1))}
-                disabled={(ordersPage + 1) * 10 >= filteredOrders.length}
-                style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: (ordersPage + 1) * 10 >= filteredOrders.length ? '#f1f5f9' : 'white', color: '#334155', cursor: (ordersPage + 1) * 10 >= filteredOrders.length ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
-              >
-                Siguiente
-              </button>
+              {breiner2 ? (
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '0.3rem', alignItems: 'center' }}>
+                    <button
+                      onClick={() => setOrdersPage(p => Math.max(0, p - 1))}
+                      disabled={safePage === 0}
+                      style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: 'white', color: '#334155', cursor: safePage === 0 ? 'not-allowed' : 'pointer', fontWeight: '700' }}
+                    >
+                      ‹
+                    </button>
+                    {Array.from({ length: btnCount }).map((_, idx) => {
+                      const pNum = startBtn + idx;
+                      const active = pNum === safePage;
+                      return (
+                        <button
+                          key={pNum}
+                          onClick={() => setOrdersPage(pNum)}
+                          style={{
+                            width: '32px', height: '32px', borderRadius: '8px',
+                            border: active ? 'none' : '1px solid #e2e8f0',
+                            backgroundColor: active ? '#74082a' : 'white',
+                            color: active ? 'white' : '#334155',
+                            fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer'
+                          }}
+                        >
+                          {pNum + 1}
+                        </button>
+                      );
+                    })}
+                    <button
+                      onClick={() => setOrdersPage(p => Math.min(totalPages - 1, p + 1))}
+                      disabled={safePage >= totalPages - 1}
+                      style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: 'white', color: '#334155', cursor: safePage >= totalPages - 1 ? 'not-allowed' : 'pointer', fontWeight: '700' }}
+                    >
+                      ›
+                    </button>
+                  </div>
+                  <select
+                    value={pageSize}
+                    onChange={e => { setPageSize(Number(e.target.value)); setOrdersPage(0); }}
+                    style={{ padding: '0.38rem 0.65rem', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: 'white', fontSize: '0.76rem', fontWeight: '700', color: '#334155', cursor: 'pointer' }}
+                  >
+                    <option value={5}>5 / pág.</option>
+                    <option value={10}>10 / pág.</option>
+                    <option value={20}>20 / pág.</option>
+                    <option value={50}>50 / pág.</option>
+                  </select>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button
+                    onClick={() => setOrdersPage(p => Math.max(0, p - 1))}
+                    disabled={safePage === 0}
+                    style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: safePage === 0 ? '#f1f5f9' : 'white', color: '#334155', cursor: safePage === 0 ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
+                  >
+                    Anterior
+                  </button>
+                  <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155', display: 'flex', alignItems: 'center', padding: '0 0.25rem' }}>
+                    Pág. {safePage + 1} de {totalPages}
+                  </span>
+                  <button
+                    onClick={() => setOrdersPage(p => Math.min(totalPages - 1, p + 1))}
+                    disabled={safePage >= totalPages - 1}
+                    style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: safePage >= totalPages - 1 ? '#f1f5f9' : 'white', color: '#334155', cursor: safePage >= totalPages - 1 ? 'not-allowed' : 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* MODAL DETALLE (solo lectura) */}

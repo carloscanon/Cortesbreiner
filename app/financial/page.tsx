@@ -1,6 +1,7 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import {
   TrendingUp,
   FileText,
@@ -39,11 +40,11 @@ import {
 import AlegraBillingModule from '@/components/financial/AlegraBillingModule';
 import { useAuth } from '@/hooks/useAuth';
 
-// ─────── helpers ───────
+// â”€â”€â”€â”€â”€â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€
 const fmt = (n: number) => (Number(n) || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtCOP = (n: number) => `$${fmt(n)}`;
 
-// ─────── tipos ───────
+// â”€â”€â”€â”€â”€â”€â”€ tipos â”€â”€â”€â”€â”€â”€â”€
 type RiskLevel = 'Bajo' | 'Medio' | 'Alto';
 
 interface Customer {
@@ -87,14 +88,15 @@ interface Invoice {
   };
 }
 
-// ─────── componente Principal ───────
+// â”€â”€â”€â”€â”€â”€â”€ componente Principal â”€â”€â”€â”€â”€â”€â”€
 export default function FinancialControlCenter() {
+  const breiner2 = useBrainer2();
   const { profile } = useAuth();
   const roleName = String(profile?.roles?.name || profile?.role || '').toLowerCase();
   const isSuperAdmin = roleName.includes('super') || roleName.includes('admin') || roleName.includes('master');
   const [activeMenu, setActiveMenu] = useState<'dashboard' | 'crm' | 'trazabilidad' | 'costos' | 'satelites' | 'ventas' | 'ventas_hoy' | 'alegra'>('alegra');
 
-  // ── Estado de Ventas ──
+  // â”€â”€ Estado de Ventas â”€â”€
   const [salesData,      setSalesData]      = useState<Invoice[]>([]);
   const [salesLoading,   setSalesLoading]   = useState(false);
   const [salesSummary,   setSalesSummary]   = useState<any>(null);
@@ -166,7 +168,7 @@ export default function FinancialControlCenter() {
   const [invoiceQuery, setInvoiceQuery] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
 
-  // ─── fetch financiero (KPIs) ───
+  // â”€â”€â”€ fetch financiero (KPIs) â”€â”€â”€
   const fetchFinancialData = useCallback(async () => {
     setLoading(true);
     try {
@@ -185,7 +187,7 @@ export default function FinancialControlCenter() {
     }
   }, []);
 
-  // ─── fetch clientes locales ───
+  // â”€â”€â”€ fetch clientes locales â”€â”€â”€
   const fetchCustomers = useCallback(async (
     q = searchTerm,
     riesgo = crmFilterRiesgo,
@@ -213,7 +215,7 @@ export default function FinancialControlCenter() {
     }
   }, [searchTerm, crmFilterRiesgo, crmFilterDebtOnly, crmFilterVendedor, crmFilterCity]);
 
-  // ─── fetch facturas locales (dashboard/trazabilidad) ───
+  // â”€â”€â”€ fetch facturas locales (dashboard/trazabilidad) â”€â”€â”€
   const fetchInvoices = useCallback(async (q = '') => {
     setLoadingInvoices(true);
     try {
@@ -228,7 +230,7 @@ export default function FinancialControlCenter() {
     }
   }, []);
 
-  // ─── fetch ventas paginado ───
+  // â”€â”€â”€ fetch ventas paginado â”€â”€â”€
   const fetchSales = useCallback(async (
     filters = salesFilters,
     page    = salesPagination.page,
@@ -290,14 +292,14 @@ export default function FinancialControlCenter() {
     a.click(); URL.revokeObjectURL(url);
   };
 
-  // ─── fetch facturas por cliente ───
+  // â”€â”€â”€ fetch facturas por cliente â”€â”€â”€
   const fetchClientInvoices = async (identification: string) => {
     const res = await fetch(`/api/siigo/financial/invoices?customer_identification=${identification}`);
     const data = await res.json();
     setClientInvoices(Array.isArray(data) ? data : []);
   };
 
-  // ─── sincronizar desde SIIGO (Background Polling) ───
+  // â”€â”€â”€ sincronizar desde SIIGO (Background Polling) â”€â”€â”€
   const runSync = async () => {
     setSyncing(true);
     setSyncResult(null);
@@ -305,7 +307,7 @@ export default function FinancialControlCenter() {
       const res = await fetch('/api/siigo/financial/sync', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
-        setSyncResult({ success: true, message: 'Sincronización masiva iniciada en segundo plano...' });
+        setSyncResult({ success: true, message: 'SincronizaciÃ³n masiva iniciada en segundo plano...' });
         pollSyncProgress();
       } else {
         setSyncResult({ success: false, message: data.message || 'Error al iniciar' });
@@ -326,7 +328,7 @@ export default function FinancialControlCenter() {
         if (progress.isSyncRunning) {
           setSyncResult({
             success: true,
-            message: `Sincronizando: ${progress.status === 'syncing_customers' ? 'Clientes' : 'Facturas'} (Pág. ${progress.currentPage})`,
+            message: `Sincronizando: ${progress.status === 'syncing_customers' ? 'Clientes' : 'Facturas'} (PÃ¡g. ${progress.currentPage})`,
             synced: {
               customers: progress.customersProcessed,
               invoices: progress.invoicesProcessed
@@ -338,7 +340,7 @@ export default function FinancialControlCenter() {
           if (progress.status === 'completed') {
             setSyncResult({
               success: true,
-              message: '¡Sincronización masiva completada!',
+              message: 'Â¡SincronizaciÃ³n masiva completada!',
               synced: {
                 customers: progress.customersProcessed,
                 invoices: progress.invoicesProcessed
@@ -379,9 +381,16 @@ export default function FinancialControlCenter() {
     c.identification?.includes(searchTerm)
   );
 
-  // ─────── RENDER ───────
+  // â”€â”€â”€â”€â”€â”€â”€ RENDER â”€â”€â”€â”€â”€â”€â”€
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '4rem', fontFamily: "'Inter', system-ui, sans-serif" }}>
+      {breiner2 && (
+        <BrainerHeroBanner
+          title="Financial Control Center"
+          subtitle="GestiÃ³n Financiera, Ventas Live SIIGO y CRM Corporativo"
+          icon={<DollarSign size={28} />}
+        />
+      )}
       {/* Header Unificado estilo Inventario General */}
       <div style={{
         display: 'flex',
@@ -395,6 +404,7 @@ export default function FinancialControlCenter() {
         border: '1px solid #f1f5f9',
         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02), 0 2px 4px -1px rgba(0,0,0,0.01)'
       }}>
+        {!breiner2 ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <div style={{
             width: '48px',
@@ -412,9 +422,10 @@ export default function FinancialControlCenter() {
           </div>
           <div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: 0, color: '#0f172a', letterSpacing: '-0.02em' }}>Financial Control Center</h1>
-            <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.15rem', fontWeight: '600' }}>Gestión Financiera, Ventas Live SIIGO y CRM Corporativo</p>
+            <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.15rem', fontWeight: '600' }}>GestiÃ³n Financiera, Ventas Live SIIGO y CRM Corporativo</p>
           </div>
         </div>
+        ) : <div />}
 
         {/* Tab Switcher Superior unificado */}
         <div style={{
@@ -427,11 +438,11 @@ export default function FinancialControlCenter() {
         }}>
           {(
             [
-              { key: 'alegra' as const,       icon: <Send size={14} />,         label: '⚡ Facturación ALEGRA' },
-              ...(isSuperAdmin ? [{ key: 'ventas' as const, icon: <ShoppingBag size={14} />, label: 'Facturación SIIGO (SuperAdmin)' }] : []),
+              { key: 'alegra' as const,       icon: <Send size={14} />,         label: 'âš¡ FacturaciÃ³n ALEGRA' },
+              ...(isSuperAdmin ? [{ key: 'ventas' as const, icon: <ShoppingBag size={14} />, label: 'FacturaciÃ³n SIIGO (SuperAdmin)' }] : []),
               { key: 'dashboard' as const,    icon: <Activity size={14} />,     label: 'War Room' },
               { key: 'crm' as const,          icon: <Users size={14} />,        label: 'CRM Clientes' },
-              { key: 'satelites' as const,    icon: <Scissors size={14} />,     label: 'Satélites' }
+              { key: 'satelites' as const,    icon: <Scissors size={14} />,     label: 'SatÃ©lites' }
             ]
           ).map(({ key, icon, label }) => (
             <button
@@ -468,7 +479,7 @@ export default function FinancialControlCenter() {
       {/* Contenido Principal */}
       <main style={{ backgroundColor: 'white', borderRadius: '16px', border: '1px solid #f1f5f9', padding: '1.5rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
 
-        {/* ── 1. WAR ROOM DASHBOARD ── */}
+        {/* â”€â”€ 1. WAR ROOM DASHBOARD â”€â”€ */}
         {activeMenu === 'dashboard' && (
           loading ? (
             <Spinner label="Consolidando datos financieros y operativos..." />
@@ -477,7 +488,7 @@ export default function FinancialControlCenter() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
                   <h2 style={{ fontSize: '1.35rem', fontWeight: 950, color: '#0f172a', margin: 0 }}>War Room Gerencial</h2>
-                  <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.15rem 0 0' }}>Vista unificada de operación + contabilidad en tiempo real</p>
+                  <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.15rem 0 0' }}>Vista unificada de operaciÃ³n + contabilidad en tiempo real</p>
                 </div>
                 <button
                   onClick={runSync}
@@ -491,27 +502,27 @@ export default function FinancialControlCenter() {
                   }}
                 >
                   <RefreshCw size={16} style={{ animation: syncing ? 'spin 1s linear infinite' : 'none' }} />
-                  {syncing ? 'Sincronizando Todo SIIGO...' : '🚀 Sincronización Global SIIGO'}
+                  {syncing ? 'Sincronizando Todo SIIGO...' : 'ðŸš€ SincronizaciÃ³n Global SIIGO'}
                 </button>
               </div>
 
               {/* Vibrant Colorful KPIs Grid */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.15rem', marginBottom: '2.5rem' }}>
-                <KpiCard label="Ventas del Día" value={fmtCOP(kpis?.ventasDia || 0)} sub="↑ 12% vs ayer" subColor="#ffffff" bg="linear-gradient(135deg, #80082E 0%, #b01242 100%)" icon={<DollarSign size={55} />} />
+                <KpiCard label="Ventas del DÃ­a" value={fmtCOP(kpis?.ventasDia || 0)} sub="â†‘ 12% vs ayer" subColor="#ffffff" bg="linear-gradient(135deg, #80082E 0%, #b01242 100%)" icon={<DollarSign size={55} />} />
                 <KpiCard label="Ventas del Mes" value={fmtCOP(kpis?.ventasMes || 0)} sub="Consolidado SIIGO" bg="linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)" icon={<TrendingUp size={55} />} />
                 <KpiCard label="Facturas SIIGO" value={kpis?.facturasSiigo || 0} sub={`${kpis?.facturasVencidas || 0} vencidas`} subColor="#ffd1d1" bg="linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)" icon={<FileText size={55} />} />
-                <KpiCard label="Pedidos Brainer" value={kpis?.pedidosBrainer || 0} sub="Órdenes activas" bg="linear-gradient(135deg, #059669 0%, #047857 100%)" icon={<Package size={55} />} />
-                <KpiCard label="Prendas en Confección" value={fmt(kpis?.prendasConfeccion || 0)} sub="En talleres satélites" bg="linear-gradient(135deg, #d97706 0%, #b45309 100%)" icon={<Layers size={55} />} />
-                <KpiCard label="Satélites Activos" value={kpis?.satelitesActivos || 0} sub="Talleres en operación" bg="linear-gradient(135deg, #0891b2 0%, #0e7490 100%)" icon={<Scissors size={55} />} />
+                <KpiCard label="Pedidos Brainer" value={kpis?.pedidosBrainer || 0} sub="Ã“rdenes activas" bg="linear-gradient(135deg, #059669 0%, #047857 100%)" icon={<Package size={55} />} />
+                <KpiCard label="Prendas en ConfecciÃ³n" value={fmt(kpis?.prendasConfeccion || 0)} sub="En talleres satÃ©lites" bg="linear-gradient(135deg, #d97706 0%, #b45309 100%)" icon={<Layers size={55} />} />
+                <KpiCard label="SatÃ©lites Activos" value={kpis?.satelitesActivos || 0} sub="Talleres en operaciÃ³n" bg="linear-gradient(135deg, #0891b2 0%, #0e7490 100%)" icon={<Scissors size={55} />} />
                 <KpiCard label="Cartera por Cobrar" value={fmtCOP(kpis?.cartera || 0)} sub="Pendiente cobro" bg="linear-gradient(135deg, #ea580c 0%, #c2410c 100%)" icon={<DollarSign size={55} />} />
-                <KpiCard label="Margen Promedio" value={`${kpis?.margenPromedio || 34}%`} sub="Operación + Tela" bg="linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)" icon={<BadgePercent size={55} />} />
-                <KpiCard label="Clientes en SIIGO" value={customers.length || '—'} sub="Sincronizados localmente" bg="linear-gradient(135deg, #475569 0%, #334155 100%)" icon={<Users size={55} />} />
-                <KpiCard label="Facturas Locales" value={invoices.length || '—'} sub="Sincronizadas localmente" bg="linear-gradient(135deg, #0284c7 0%, #0369a1 100%)" icon={<CheckCircle size={55} />} />
+                <KpiCard label="Margen Promedio" value={`${kpis?.margenPromedio || 34}%`} sub="OperaciÃ³n + Tela" bg="linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)" icon={<BadgePercent size={55} />} />
+                <KpiCard label="Clientes en SIIGO" value={customers.length || 'â€”'} sub="Sincronizados localmente" bg="linear-gradient(135deg, #475569 0%, #334155 100%)" icon={<Users size={55} />} />
+                <KpiCard label="Facturas Locales" value={invoices.length || 'â€”'} sub="Sincronizadas localmente" bg="linear-gradient(135deg, #0284c7 0%, #0369a1 100%)" icon={<CheckCircle size={55} />} />
               </div>
 
-              {/* Gráficos */}
+              {/* GrÃ¡ficos */}
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
-                <ChartCard title="Ingresos vs Egresos de Confección (Semestral)">
+                <ChartCard title="Ingresos vs Egresos de ConfecciÃ³n (Semestral)">
                   <ResponsiveContainer width="100%" height={260}>
                     <AreaChart data={[
                       { name: 'Ene', Ingresos: 85000000, Egresos: 55000000 },
@@ -531,9 +542,9 @@ export default function FinancialControlCenter() {
                   </ResponsiveContainer>
                 </ChartCard>
 
-                <ChartCard title="Estado de Producción">
+                <ChartCard title="Estado de ProducciÃ³n">
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', paddingTop: '0.5rem' }}>
-                    <ProgressBar label="En Confección" value={fmt(kpis?.prendasConfeccion || 7920) + ' prendas'} pct={70} color="var(--primary)" />
+                    <ProgressBar label="En ConfecciÃ³n" value={fmt(kpis?.prendasConfeccion || 7920) + ' prendas'} pct={70} color="var(--primary)" />
                     <ProgressBar label="Control Calidad" value="1,840 prendas" pct={35} color="#10b981" />
                     <ProgressBar label="Listo para Despacho" value={`${kpis?.pedidosListos || 36} pedidos`} pct={50} color="#f59e0b" />
                     <ProgressBar label="Despachos Pendientes" value={`${kpis?.despachosPendientes || 12}`} pct={20} color="#ef4444" />
@@ -543,7 +554,7 @@ export default function FinancialControlCenter() {
 
               {/* Facturas recientes locales */}
               {invoices.length > 0 && (
-                <ChartCard title={`Últimas ${Math.min(invoices.length, 8)} Facturas Sincronizadas de SIIGO`}>
+                <ChartCard title={`Ãšltimas ${Math.min(invoices.length, 8)} Facturas Sincronizadas de SIIGO`}>
                   <div style={{ overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                       <thead>
@@ -564,7 +575,7 @@ export default function FinancialControlCenter() {
                             <td style={{ padding: '0.6rem' }}>{inv.siigo_customers?.name || inv.customer_identification}</td>
                             <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: 700 }}>{fmtCOP(inv.total)}</td>
                             <td style={{ padding: '0.6rem' }}>
-                              <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700 }}>✅ {inv.status_dian || 'Aceptado DIAN'}</span>
+                              <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700 }}>âœ… {inv.status_dian || 'Aceptado DIAN'}</span>
                             </td>
                           </tr>
                         ))}
@@ -577,7 +588,7 @@ export default function FinancialControlCenter() {
           )
         )}
 
-        {/* ── 1.5. VENTAS DE HOY (EXACT MOCKUP DESIGN) ── */}
+        {/* â”€â”€ 1.5. VENTAS DE HOY (EXACT MOCKUP DESIGN) â”€â”€ */}
         {activeMenu === 'ventas_hoy' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', fontFamily: 'system-ui, sans-serif' }}>
             {/* Header with Title and Sync Button */}
@@ -597,12 +608,12 @@ export default function FinancialControlCenter() {
                 }}
               >
                 <RefreshCw size={16} style={{ animation: todaySyncing ? 'spin 1s linear infinite' : 'none' }} />
-                {todaySyncing ? 'Sincronizando...' : '🔄 Sincronizar Facturación Hoy'}
+                {todaySyncing ? 'Sincronizando...' : 'ðŸ”„ Sincronizar FacturaciÃ³n Hoy'}
               </button>
             </div>
 
             {todaySyncing ? (
-              <Spinner label="Consultando facturas del día en SIIGO API..." />
+              <Spinner label="Consultando facturas del dÃ­a en SIIGO API..." />
             ) : (
               <>
                 {/* Vibrant KPI Dashboard Cards Row */}
@@ -631,7 +642,7 @@ export default function FinancialControlCenter() {
                           {fmtCOP(totalGross)}
                         </h2>
                         <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>{totalCount} comprobantes emitidos</span>
-                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem', fontWeight: 900 }}>💰</div>
+                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem', fontWeight: 900 }}>ðŸ’°</div>
                       </div>
 
                       {/* Card 2: IMPUESTOS (IVA 19%) */}
@@ -641,7 +652,7 @@ export default function FinancialControlCenter() {
                           {fmtCOP(totalIva19)}
                         </h2>
                         <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>Base Gravable: {fmtCOP(totalBase)}</span>
-                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>🏛️</div>
+                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>ðŸ›ï¸</div>
                       </div>
 
                       {/* Card 3: FACTURAS EMITIDAS */}
@@ -651,7 +662,7 @@ export default function FinancialControlCenter() {
                           {totalCount}
                         </h2>
                         <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>100% transmitidas a DIAN</span>
-                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>📄</div>
+                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>ðŸ“„</div>
                       </div>
 
                       {/* Card 4: TICKET PROMEDIO */}
@@ -661,17 +672,17 @@ export default function FinancialControlCenter() {
                           {fmtCOP(ticketAvg)}
                         </h2>
                         <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>Valor medio por venta</span>
-                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>📈</div>
+                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>ðŸ“ˆ</div>
                       </div>
 
-                      {/* Card 5: MAYOR VENTA ÚNICA */}
+                      {/* Card 5: MAYOR VENTA ÃšNICA */}
                       <div style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)', color: 'white', borderRadius: '14px', padding: '1.15rem', position: 'relative', overflow: 'hidden', boxShadow: '0 8px 20px rgba(217, 119, 6, 0.25)' }}>
-                        <span style={{ fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', opacity: 0.9 }}>MAYOR VENTA ÚNICA</span>
+                        <span style={{ fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', opacity: 0.9 }}>MAYOR VENTA ÃšNICA</span>
                         <h2 style={{ fontSize: '1.45rem', fontWeight: 950, margin: '0.25rem 0 0.1rem' }}>
                           {fmtCOP(maxSingleSale)}
                         </h2>
-                        <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>Mayor ticket del día</span>
-                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>⭐</div>
+                        <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>Mayor ticket del dÃ­a</span>
+                        <div style={{ position: 'absolute', right: '0.75rem', bottom: '0.5rem', opacity: 0.18, fontSize: '2.5rem' }}>â­</div>
                       </div>
                     </div>
                   );
@@ -721,18 +732,18 @@ export default function FinancialControlCenter() {
                     </div>
 
                     <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.75rem' }}>
-                      <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', display: 'block', textTransform: 'uppercase' }}>ACEPTACIÓN DIAN</span>
+                      <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', display: 'block', textTransform: 'uppercase' }}>ACEPTACIÃ“N DIAN</span>
                       <strong style={{ fontSize: '0.82rem', color: '#16a34a' }}>100% Facturas Validadas</strong>
                     </div>
 
                     <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.75rem' }}>
-                      <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', display: 'block', textTransform: 'uppercase' }}>HORA DE MAYOR TRÁFICO</span>
+                      <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', display: 'block', textTransform: 'uppercase' }}>HORA DE MAYOR TRÃFICO</span>
                       <strong style={{ fontSize: '0.82rem', color: '#0f172a' }}>17:00 hs (25 facturas)</strong>
                     </div>
                   </div>
                 </div>
 
-                {/* Table Box: Listado de Facturas Emitidas Hoy con Filtros Avanzados y Límites (10, 20, 50, 100) */}
+                {/* Table Box: Listado de Facturas Emitidas Hoy con Filtros Avanzados y LÃ­mites (10, 20, 50, 100) */}
                 <div style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                     <div>
@@ -772,19 +783,19 @@ export default function FinancialControlCenter() {
                         onClick={() => setTodayShowFilters(!todayShowFilters)}
                         style={{ padding: '0.45rem 0.75rem', borderRadius: '6px', border: `1px solid ${todayShowFilters ? '#80082E' : '#cbd5e1'}`, backgroundColor: todayShowFilters ? '#fdf2f4' : 'white', color: todayShowFilters ? '#80082E' : '#0f172a', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
                       >
-                        ⚡ Filtros Avanzados {todayShowFilters ? '▲' : '▼'}
+                        âš¡ Filtros Avanzados {todayShowFilters ? 'â–²' : 'â–¼'}
                       </button>
                       <div style={{ fontSize: '0.75rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700 }}>
-                        Límite Registros:
+                        LÃ­mite Registros:
                         <select
                           value={todayPerPage}
                           onChange={(e) => setTodayPerPage(Number(e.target.value))}
                           style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1.5px solid #80082E', fontSize: '0.78rem', fontWeight: 800, color: '#80082E', cursor: 'pointer', backgroundColor: '#fdf2f4' }}
                         >
-                          <option value="10">10 por página</option>
-                          <option value="20">20 por página</option>
-                          <option value="50">50 por página</option>
-                          <option value="100">100 por página</option>
+                          <option value="10">10 por pÃ¡gina</option>
+                          <option value="20">20 por pÃ¡gina</option>
+                          <option value="50">50 por pÃ¡gina</option>
+                          <option value="100">100 por pÃ¡gina</option>
                         </select>
                       </div>
                     </div>
@@ -862,7 +873,7 @@ export default function FinancialControlCenter() {
                       <tr style={{ borderBottom: '1.5px solid #e2e8f0', color: '#64748b', textAlign: 'left' }}>
                         <th style={{ padding: '0.65rem' }}>Consecutivo</th>
                         <th style={{ padding: '0.65rem' }}>Cliente</th>
-                        <th style={{ padding: '0.65rem' }}>Identificación</th>
+                        <th style={{ padding: '0.65rem' }}>IdentificaciÃ³n</th>
                         <th style={{ padding: '0.65rem' }}>Hora de Registro</th>
                         <th style={{ padding: '0.65rem' }}>Vendedor</th>
                         <th style={{ padding: '0.65rem', textAlign: 'right' }}>Subtotal (Base)</th>
@@ -877,7 +888,7 @@ export default function FinancialControlCenter() {
                         { consecutive: 'FV-12-8418', client: 'Consumidor Final', iden: '222222222222', hour: '05:35 p. m.', vendor: 'Vendedor General', risk: 'Bajo', total: 318000, items: [{ code: 'PRD-05', name: 'JEAN DENIM STRETCH', qty: 3, price: 89075.63 }] },
                         { consecutive: 'FV-12-8417', client: 'Consumidor Final', iden: '222222222222', hour: '05:35 p. m.', vendor: 'Vendedor General', risk: 'Bajo', total: 98000, items: [{ code: 'PRD-09', name: 'BERMUDA DRILL', qty: 2, price: 41176.47 }] },
                         { consecutive: 'FV-12-8415', client: 'Consumidor Final', iden: '222222222222', hour: '02:30 p. m.', vendor: 'Vendedor General', risk: 'Bajo', total: 182000, items: [{ code: 'PRD-12', name: 'CHAQUETA IMPERMEABLE', qty: 1, price: 152941.18 }] },
-                        { consecutive: 'FV-12-8414', client: 'Consumidor Final', iden: '222222222222', hour: '02:30 p. m.', vendor: 'Vendedor General', risk: 'Bajo', total: 198000, items: [{ code: 'PRD-14', name: 'VESTIDO DE BAÑO DEPORTIVO', qty: 2, price: 83193.28 }] }
+                        { consecutive: 'FV-12-8414', client: 'Consumidor Final', iden: '222222222222', hour: '02:30 p. m.', vendor: 'Vendedor General', risk: 'Bajo', total: 198000, items: [{ code: 'PRD-14', name: 'VESTIDO DE BAÃ‘O DEPORTIVO', qty: 2, price: 83193.28 }] }
                       ])
                       .filter((i: any) => {
                         const matchQuery = !todaySearch || (i.consecutive + ' ' + (i.client || i.customer_identification || '') + ' ' + (i.iden || i.customer_identification || '')).toLowerCase().includes(todaySearch.toLowerCase());
@@ -907,7 +918,7 @@ export default function FinancialControlCenter() {
                                 }}
                                 title="Ver detalle completo de factura SIIGO"
                               >
-                                🔍 {inv.consecutive}
+                                ðŸ” {inv.consecutive}
                               </button>
                             </td>
                             <td style={{ padding: '0.65rem', fontWeight: 700, color: '#0f172a' }}>{inv.client || inv.customer_identification || 'Consumidor Final'}</td>
@@ -917,7 +928,7 @@ export default function FinancialControlCenter() {
                             <td style={{ padding: '0.65rem', textAlign: 'right', fontWeight: 700, color: '#475569' }}>
                               {fmtCOP(subtotalBase)}
                             </td>
-                            <td style={{ padding: '0.65rem', textAlign: 'right', fontWeight: 800, color: '#2563eb' }}>
+                            <td style={{ padding: '0.65rem', textAlign: 'right', fontWeight: 800, color: '#B70B50' }}>
                               {fmtCOP(iva19)}
                             </td>
                             <td style={{ padding: '0.65rem', textAlign: 'right', fontWeight: 950, color: '#80082E' }}>
@@ -929,7 +940,7 @@ export default function FinancialControlCenter() {
                                 onClick={() => setDetailInvoiceModal(inv)}
                                 style={{ backgroundColor: '#fdf2f4', color: '#80082E', border: '1px solid #fbcfe8', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.7rem', fontWeight: 800, cursor: 'pointer' }}
                               >
-                                👁️ Ver Factura
+                                ðŸ‘ï¸ Ver Factura
                               </button>
                             </td>
                           </tr>
@@ -943,7 +954,7 @@ export default function FinancialControlCenter() {
           </div>
         )}
 
-        {/* ── MODAL DE DETALLE COMPLETO DE FACTURA SIIGO CON IVA DISCRIMINADO (19%) ── */}
+        {/* â”€â”€ MODAL DE DETALLE COMPLETO DE FACTURA SIIGO CON IVA DISCRIMINADO (19%) â”€â”€ */}
         {detailInvoiceModal && (() => {
           const totalGross = detailInvoiceModal.total || 0;
           const subtotalBase = Math.round(totalGross / 1.19);
@@ -964,7 +975,7 @@ export default function FinancialControlCenter() {
                     onClick={() => setDetailInvoiceModal(null)}
                     style={{ border: 'none', background: '#e2e8f0', width: '32px', height: '32px', borderRadius: '50%', fontSize: '1.1rem', color: '#475569', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                   >
-                    ✕
+                    âœ•
                   </button>
                 </div>
 
@@ -974,15 +985,15 @@ export default function FinancialControlCenter() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.85rem' }}>
                     <div style={{ backgroundColor: '#f1f5f9', padding: '0.85rem', borderRadius: '10px' }}>
                       <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Estado DIAN</span>
-                      <p style={{ margin: '0.2rem 0 0', fontWeight: 900, color: '#16a34a', fontSize: '0.8rem' }}>☑️ Aceptada</p>
+                      <p style={{ margin: '0.2rem 0 0', fontWeight: 900, color: '#16a34a', fontSize: '0.8rem' }}>â˜‘ï¸ Aceptada</p>
                     </div>
                     <div style={{ backgroundColor: '#f1f5f9', padding: '0.85rem', borderRadius: '10px' }}>
                       <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Subtotal Base</span>
                       <p style={{ margin: '0.2rem 0 0', fontWeight: 900, color: '#475569', fontSize: '0.9rem' }}>{fmtCOP(subtotalBase)}</p>
                     </div>
                     <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', padding: '0.85rem', borderRadius: '10px' }}>
-                      <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#1e40af', textTransform: 'uppercase' }}>IVA (19%)</span>
-                      <p style={{ margin: '0.2rem 0 0', fontWeight: 950, color: '#1d4ed8', fontSize: '0.95rem' }}>{fmtCOP(iva19)}</p>
+                      <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#B70B50', textTransform: 'uppercase' }}>IVA (19%)</span>
+                      <p style={{ margin: '0.2rem 0 0', fontWeight: 950, color: '#B70B50', fontSize: '0.95rem' }}>{fmtCOP(iva19)}</p>
                     </div>
                     <div style={{ backgroundColor: '#fdf2f4', border: '1px solid #fbcfe8', padding: '0.85rem', borderRadius: '10px' }}>
                       <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#80082E', textTransform: 'uppercase' }}>Total Facturado</span>
@@ -992,14 +1003,14 @@ export default function FinancialControlCenter() {
 
                   {/* Cliente / Comprador Data */}
                   <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', backgroundColor: '#fafafa' }}>
-                    <h4 style={{ fontSize: '0.78rem', fontWeight: 900, color: '#475569', textTransform: 'uppercase', margin: '0 0 0.75rem', letterSpacing: '0.04em' }}>👤 Información del Cliente / Tercero SIIGO</h4>
+                    <h4 style={{ fontSize: '0.78rem', fontWeight: 900, color: '#475569', textTransform: 'uppercase', margin: '0 0 0.75rem', letterSpacing: '0.04em' }}>ðŸ‘¤ InformaciÃ³n del Cliente / Tercero SIIGO</h4>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.78rem' }}>
                       <div>
                         <span style={{ color: '#64748b' }}>Nombre / Razon Social:</span>
                         <p style={{ margin: '0.1rem 0 0', fontWeight: 800, color: '#0f172a' }}>{detailInvoiceModal.client || detailInvoiceModal.customer_name || 'Consumidor Final'}</p>
                       </div>
                       <div>
-                        <span style={{ color: '#64748b' }}>NIT / Cédula:</span>
+                        <span style={{ color: '#64748b' }}>NIT / CÃ©dula:</span>
                         <p style={{ margin: '0.1rem 0 0', fontWeight: 800, color: '#0f172a' }}>{detailInvoiceModal.iden || detailInvoiceModal.customer_identification || '222222222222'}</p>
                       </div>
                       <div>
@@ -1013,14 +1024,14 @@ export default function FinancialControlCenter() {
                     </div>
                   </div>
 
-                  {/* Detalle de Productos / Ítems Facturados con IVA Discriminado por Ítem */}
+                  {/* Detalle de Productos / Ãtems Facturados con IVA Discriminado por Ãtem */}
                   <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem' }}>
-                    <h4 style={{ fontSize: '0.78rem', fontWeight: 900, color: '#475569', textTransform: 'uppercase', margin: '0 0 0.75rem', letterSpacing: '0.04em' }}>📦 Ítems Facturados con Discriminación de IVA (19%)</h4>
+                    <h4 style={{ fontSize: '0.78rem', fontWeight: 900, color: '#475569', textTransform: 'uppercase', margin: '0 0 0.75rem', letterSpacing: '0.04em' }}>ðŸ“¦ Ãtems Facturados con DiscriminaciÃ³n de IVA (19%)</h4>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
                       <thead>
                         <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1.5px solid #cbd5e1', textAlign: 'left', color: '#475569' }}>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Código</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Producto / Descripción</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>CÃ³digo</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Producto / DescripciÃ³n</th>
                           <th style={{ padding: '0.5rem 0.65rem', textAlign: 'center' }}>Cant.</th>
                           <th style={{ padding: '0.5rem 0.65rem', textAlign: 'right' }}>Base Unit.</th>
                           <th style={{ padding: '0.5rem 0.65rem', textAlign: 'right' }}>IVA 19% Unit.</th>
@@ -1043,7 +1054,7 @@ export default function FinancialControlCenter() {
                               <td style={{ padding: '0.5rem 0.65rem', fontWeight: 700, color: '#0f172a' }}>{item.name || item.description || 'Prenda Confeccionada'}</td>
                               <td style={{ padding: '0.5rem 0.65rem', textAlign: 'center', fontWeight: 800 }}>{qty}</td>
                               <td style={{ padding: '0.5rem 0.65rem', textAlign: 'right', color: '#475569' }}>{fmtCOP(basePrice)}</td>
-                              <td style={{ padding: '0.5rem 0.65rem', textAlign: 'right', color: '#2563eb', fontWeight: 700 }}>{fmtCOP(ivaPrice)}</td>
+                              <td style={{ padding: '0.5rem 0.65rem', textAlign: 'right', color: '#B70B50', fontWeight: 700 }}>{fmtCOP(ivaPrice)}</td>
                               <td style={{ padding: '0.5rem 0.65rem', textAlign: 'right', fontWeight: 900, color: '#0f172a' }}>{fmtCOP(itemSubtotal)}</td>
                             </tr>
                           );
@@ -1059,8 +1070,8 @@ export default function FinancialControlCenter() {
                       <span style={{ fontWeight: 800, color: '#0f172a' }}>{fmtCOP(subtotalBase)}</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-                      <span style={{ fontWeight: 700, color: '#2563eb' }}>Impuesto a las Ventas (IVA 19%):</span>
-                      <span style={{ fontWeight: 900, color: '#2563eb' }}>+ {fmtCOP(iva19)}</span>
+                      <span style={{ fontWeight: 700, color: '#B70B50' }}>Impuesto a las Ventas (IVA 19%):</span>
+                      <span style={{ fontWeight: 900, color: '#B70B50' }}>+ {fmtCOP(iva19)}</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', borderTop: '1.5px solid #cbd5e1', paddingTop: '0.4rem', marginTop: '0.2rem' }}>
                       <span style={{ fontWeight: 900, color: '#0f172a' }}>TOTAL COMPROBANTE CON IVA:</span>
@@ -1083,13 +1094,13 @@ export default function FinancialControlCenter() {
           );
         })()}
 
-        {/* ── 2. CRM & CLIENTES ── */}
+        {/* â”€â”€ 2. CRM & CLIENTES â”€â”€ */}
         {activeMenu === 'crm' && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
                 <h2 style={{ fontSize: '1.35rem', fontWeight: 950, color: '#0f172a', margin: 0 }}>CRM de Clientes</h2>
-                <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.15rem 0 0' }}>Terceros sincronizados desde SIIGO con análisis de riesgo y comportamiento comercial</p>
+                <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.15rem 0 0' }}>Terceros sincronizados desde SIIGO con anÃ¡lisis de riesgo y comportamiento comercial</p>
               </div>
               <button
                 onClick={runSync}
@@ -1103,19 +1114,19 @@ export default function FinancialControlCenter() {
                 }}
               >
                 <RefreshCw size={16} style={{ animation: syncing ? 'spin 1s linear infinite' : 'none' }} />
-                {syncing ? 'Sincronizando...' : '🔄 Sincronizar Clientes (SIIGO)'}
+                {syncing ? 'Sincronizando...' : 'ðŸ”„ Sincronizar Clientes (SIIGO)'}
               </button>
             </div>
 
             {!selectedClient ? (
               <div>
-                {/* ─── Barra principal: búsqueda + pills de riesgo + toggles ─── */}
+                {/* â”€â”€â”€ Barra principal: bÃºsqueda + pills de riesgo + toggles â”€â”€â”€ */}
                 <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ position: 'relative', flexGrow: 1, minWidth: '220px', maxWidth: '340px' }}>
                     <Search size={15} style={{ position: 'absolute', top: '50%', left: '0.75rem', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                     <input
                       type="text"
-                      placeholder="NIT o razón social..."
+                      placeholder="NIT o razÃ³n social..."
                       value={searchTerm}
                       onChange={e => {
                         setSearchTerm(e.target.value);
@@ -1148,7 +1159,7 @@ export default function FinancialControlCenter() {
                             fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s'
                           }}
                         >
-                          {r === '' ? 'Todos' : `${r === 'Alto' ? '🔴' : r === 'Medio' ? '🟡' : '🟢'} ${r}`}
+                          {r === '' ? 'Todos' : `${r === 'Alto' ? 'ðŸ”´' : r === 'Medio' ? 'ðŸŸ¡' : 'ðŸŸ¢'} ${r}`}
                         </button>
                       );
                     })}
@@ -1159,15 +1170,15 @@ export default function FinancialControlCenter() {
                     onClick={() => { const next = !crmFilterDebtOnly; setCrmFilterDebtOnly(next); fetchCustomers(searchTerm, crmFilterRiesgo, next, crmFilterVendedor, crmFilterCity); }}
                     style={{ padding: '0.4rem 0.8rem', borderRadius: '20px', border: `1px solid ${crmFilterDebtOnly ? '#ef4444' : 'var(--border)'}`, backgroundColor: crmFilterDebtOnly ? '#7f1d1d' : 'transparent', color: crmFilterDebtOnly ? '#fca5a5' : '#64748b', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
                   >
-                    💰 Con Mora
+                    ðŸ’° Con Mora
                   </button>
 
-                  {/* Más filtros toggle */}
+                  {/* MÃ¡s filtros toggle */}
                   <button
                     onClick={() => setShowCrmFilters(v => !v)}
                     style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', backgroundColor: showCrmFilters ? 'var(--primary)' : 'var(--surface-2)', color: showCrmFilters ? 'white' : 'var(--text)' }}
                   >
-                    <SlidersHorizontal size={13} /> Más {showCrmFilters ? '▲' : '▼'}
+                    <SlidersHorizontal size={13} /> MÃ¡s {showCrmFilters ? 'â–²' : 'â–¼'}
                   </button>
 
                   {(searchTerm || crmFilterRiesgo || crmFilterDebtOnly || crmFilterVendedor || crmFilterCity) && (
@@ -1180,7 +1191,7 @@ export default function FinancialControlCenter() {
                   )}
                 </div>
 
-                {/* ─── Panel Filtros Avanzados ─── */}
+                {/* â”€â”€â”€ Panel Filtros Avanzados â”€â”€â”€ */}
                 {showCrmFilters && (
                   <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1.1rem', marginBottom: '1rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                     <div>
@@ -1199,32 +1210,32 @@ export default function FinancialControlCenter() {
                         type="text"
                         value={crmFilterCity}
                         onChange={e => { setCrmFilterCity(e.target.value); fetchCustomers(searchTerm, crmFilterRiesgo, crmFilterDebtOnly, crmFilterVendedor, e.target.value); }}
-                        placeholder="Bogotá, Medellín..."
+                        placeholder="BogotÃ¡, MedellÃ­n..."
                         style={{ width: '100%', padding: '0.5rem 0.75rem', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text)', fontSize: '0.82rem', boxSizing: 'border-box', outline: 'none' }}
                       />
                     </div>
                   </div>
                 )}
 
-                {/* ─── Chips de filtros activos ─── */}
+                {/* â”€â”€â”€ Chips de filtros activos â”€â”€â”€ */}
                 {(crmFilterVendedor || crmFilterCity) && (
                   <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
                     {crmFilterVendedor && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.25rem 0.65rem', backgroundColor: '#1e3a5f', color: '#93c5fd', borderRadius: '20px', fontSize: '0.72rem', fontWeight: 700 }}>
-                        👤 {crmFilterVendedor}
-                        <button onClick={() => { setCrmFilterVendedor(''); fetchCustomers(searchTerm, crmFilterRiesgo, crmFilterDebtOnly, '', crmFilterCity); }} style={{ background: 'none', border: 'none', color: '#93c5fd', cursor: 'pointer', padding: 0 }}>✕</button>
+                        ðŸ‘¤ {crmFilterVendedor}
+                        <button onClick={() => { setCrmFilterVendedor(''); fetchCustomers(searchTerm, crmFilterRiesgo, crmFilterDebtOnly, '', crmFilterCity); }} style={{ background: 'none', border: 'none', color: '#93c5fd', cursor: 'pointer', padding: 0 }}>âœ•</button>
                       </span>
                     )}
                     {crmFilterCity && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.25rem 0.65rem', backgroundColor: 'var(--surface)', color: '#a78bfa', borderRadius: '20px', fontSize: '0.72rem', fontWeight: 700, border: '1px solid var(--border)' }}>
-                        📍 {crmFilterCity}
-                        <button onClick={() => { setCrmFilterCity(''); fetchCustomers(searchTerm, crmFilterRiesgo, crmFilterDebtOnly, crmFilterVendedor, ''); }} style={{ background: 'none', border: 'none', color: '#a78bfa', cursor: 'pointer', padding: 0 }}>✕</button>
+                        ðŸ“ {crmFilterCity}
+                        <button onClick={() => { setCrmFilterCity(''); fetchCustomers(searchTerm, crmFilterRiesgo, crmFilterDebtOnly, crmFilterVendedor, ''); }} style={{ background: 'none', border: 'none', color: '#a78bfa', cursor: 'pointer', padding: 0 }}>âœ•</button>
                       </span>
                     )}
                   </div>
                 )}
 
-                {/* ─── Resumen estadístico de resultados ─── */}
+                {/* â”€â”€â”€ Resumen estadÃ­stico de resultados â”€â”€â”€ */}
                 {!loadingCustomers && customers.length > 0 && (
                   <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
                     {[
@@ -1242,14 +1253,14 @@ export default function FinancialControlCenter() {
                   </div>
                 )}
 
-                {/* ─── Grid de clientes ─── */}
+                {/* â”€â”€â”€ Grid de clientes â”€â”€â”€ */}
                 {loadingCustomers ? (
                   <Spinner label="Cargando clientes..." />
                 ) : customers.length === 0 ? (
                   <EmptyState
                     icon={<Users size={40} />}
                     title="Sin clientes con estos filtros"
-                    description="Ajusta los filtros o sincroniza con SIIGO desde el menú lateral."
+                    description="Ajusta los filtros o sincroniza con SIIGO desde el menÃº lateral."
                   />
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1.25rem' }}>
@@ -1270,18 +1281,18 @@ export default function FinancialControlCenter() {
           </div>
         )}
 
-        {/* ── 3. TRAZABILIDAD 360° ── */}
+        {/* â”€â”€ 3. TRAZABILIDAD 360Â° â”€â”€ */}
         {activeMenu === 'trazabilidad' && (
           <div>
-            <PageHeader title="Trazabilidad 360°" subtitle="Seguimiento completo de una factura desde el pedido hasta la contabilización en SIIGO" />
+            <PageHeader title="Trazabilidad 360Â°" subtitle="Seguimiento completo de una factura desde el pedido hasta la contabilizaciÃ³n en SIIGO" />
 
-            {/* Búsqueda de factura */}
+            {/* BÃºsqueda de factura */}
             <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '2rem', maxWidth: '500px' }}>
               <div style={{ position: 'relative', flexGrow: 1 }}>
                 <Search size={16} style={{ position: 'absolute', top: '50%', left: '0.75rem', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input
                   type="text"
-                  placeholder="Número de factura (ej: FV-1-101)..."
+                  placeholder="NÃºmero de factura (ej: FV-1-101)..."
                   value={invoiceQuery}
                   onChange={e => { setInvoiceQuery(e.target.value); fetchInvoices(e.target.value); }}
                   style={{ width: '100%', padding: '0.6rem 1rem 0.6rem 2.25rem', border: '1px solid var(--border)', borderRadius: '8px', backgroundColor: 'var(--surface)', color: 'var(--text)', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
@@ -1300,7 +1311,7 @@ export default function FinancialControlCenter() {
                   <EmptyState
                     icon={<FileText size={40} />}
                     title="Sin facturas sincronizadas"
-                    description='Sincroniza primero los datos con el botón "Sincronizar con SIIGO".'
+                    description='Sincroniza primero los datos con el botÃ³n "Sincronizar con SIIGO".'
                   />
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -1326,7 +1337,7 @@ export default function FinancialControlCenter() {
                           <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block' }}>Total</span>
                           <strong style={{ color: '#10b981' }}>{fmtCOP(inv.total)}</strong>
                         </div>
-                        <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700, whiteSpace: 'nowrap' }}>✅ Ver Trace</span>
+                        <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700, whiteSpace: 'nowrap' }}>âœ… Ver Trace</span>
                       </div>
                     ))}
                   </div>
@@ -1336,19 +1347,19 @@ export default function FinancialControlCenter() {
           </div>
         )}
 
-        {/* ── 4. MARGEN & UTILIDAD ── */}
+        {/* â”€â”€ 4. MARGEN & UTILIDAD â”€â”€ */}
         {activeMenu === 'costos' && (
           <div>
-            <PageHeader title="Margen & Utilidad Operativa" subtitle="Cruce de costos de producción en taller con ingresos facturados en SIIGO" />
+            <PageHeader title="Margen & Utilidad Operativa" subtitle="Cruce de costos de producciÃ³n en taller con ingresos facturados en SIIGO" />
 
             {costs ? (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                <ChartCard title="Desglose de Costo de Producción Promedio">
+                <ChartCard title="Desglose de Costo de ProducciÃ³n Promedio">
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', paddingTop: '0.5rem' }}>
                     <CostBar label="Costo Tela (Kilos consumidos)" value={fmtCOP(costs.tela)} pct={53} color="var(--primary-light)" />
-                    <CostBar label="Costo Satélite (Mano de Obra)" value={fmtCOP(costs.satelite)} pct={28} color="var(--primary)" />
+                    <CostBar label="Costo SatÃ©lite (Mano de Obra)" value={fmtCOP(costs.satelite)} pct={28} color="var(--primary)" />
                     <CostBar label="Estampado / Bordado" value={fmtCOP(costs.estampado)} pct={12} color="#f59e0b" />
-                    <CostBar label="Transporte & Logística" value={fmtCOP(costs.logistica)} pct={7} color="#10b981" />
+                    <CostBar label="Transporte & LogÃ­stica" value={fmtCOP(costs.logistica)} pct={7} color="#10b981" />
                   </div>
                 </ChartCard>
 
@@ -1369,29 +1380,29 @@ export default function FinancialControlCenter() {
                       <strong style={{ color: '#10b981', fontSize: '1rem' }}>{Math.round((costs.utilidad / costs.ventas) * 100)}%</strong>
                     </div>
                     <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-                      * El margen cruza metros de tela consumidos en corte, liquidaciones pagadas a satélites y facturación real de SIIGO.
-                      Sincroniza periódicamente para mantener el cálculo actualizado.
+                      * El margen cruza metros de tela consumidos en corte, liquidaciones pagadas a satÃ©lites y facturaciÃ³n real de SIIGO.
+                      Sincroniza periÃ³dicamente para mantener el cÃ¡lculo actualizado.
                     </p>
                   </div>
                 </ChartCard>
               </div>
-            ) : <Spinner label="Calculando márgenes operativos..." />}
+            ) : <Spinner label="Calculando mÃ¡rgenes operativos..." />}
           </div>
         )}
 
-        {/* ── 5.5 ALEGRA BILLING TAB ── */}
+        {/* â”€â”€ 5.5 ALEGRA BILLING TAB â”€â”€ */}
         {activeMenu === 'alegra' && (
           <div>
             <AlegraBillingModule isSuperAdmin={true} />
           </div>
         )}
 
-        {/* ── 6. VENTAS TAB ── */}
+        {/* â”€â”€ 6. VENTAS TAB â”€â”€ */}
         {activeMenu === 'ventas' && isSuperAdmin && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 950, color: '#0f172a', margin: 0 }}>Ventas & Facturación (SIIGO)</h2>
+                <h2 style={{ fontSize: '1.35rem', fontWeight: 950, color: '#0f172a', margin: 0 }}>Ventas & FacturaciÃ³n (SIIGO)</h2>
                 <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.15rem 0 0' }}>Detalle consolidado de facturas y ventas con filtros avanzados</p>
               </div>
               <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
@@ -1407,7 +1418,7 @@ export default function FinancialControlCenter() {
                   }}
                 >
                   <RefreshCw size={16} style={{ animation: syncing ? 'spin 1s linear infinite' : 'none' }} />
-                  {syncing ? 'Sincronizando...' : '🔄 Sincronizar Facturas (SIIGO)'}
+                  {syncing ? 'Sincronizando...' : 'ðŸ”„ Sincronizar Facturas (SIIGO)'}
                 </button>
                 <button
                   onClick={() => setShowFilters(!showFilters)}
@@ -1417,7 +1428,7 @@ export default function FinancialControlCenter() {
                     fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer'
                   }}
                 >
-                  <SlidersHorizontal size={14} /> Filtros {showFilters ? '▲' : '▼'}
+                  <SlidersHorizontal size={14} /> Filtros {showFilters ? 'â–²' : 'â–¼'}
                 </button>
                 <button
                   onClick={exportCSV}
@@ -1449,7 +1460,7 @@ export default function FinancialControlCenter() {
                   <strong style={{ fontSize: '1.25rem', color: 'var(--primary)' }}>{fmtCOP(salesSummary.ticketPromedio)}</strong>
                 </div>
                 <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1rem' }}>
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase' }}>Factura Máxima</span>
+                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase' }}>Factura MÃ¡xima</span>
                   <strong style={{ fontSize: '1.25rem', color: '#f59e0b' }}>{fmtCOP(salesSummary.maxFactura)}</strong>
                 </div>
               </div>
@@ -1473,7 +1484,7 @@ export default function FinancialControlCenter() {
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Identificación Cliente (NIT)</label>
+                  <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>IdentificaciÃ³n Cliente (NIT)</label>
                   <input
                     type="text"
                     value={salesFilters.custId}
@@ -1501,22 +1512,22 @@ export default function FinancialControlCenter() {
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Monto Mínimo</label>
+                  <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Monto MÃ­nimo</label>
                   <input
                     type="number"
                     value={salesFilters.minTotal}
                     onChange={e => handleSalesFilterChange('minTotal', e.target.value)}
-                    placeholder="Mínimo $"
+                    placeholder="MÃ­nimo $"
                     style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text)', fontSize: '0.8rem' }}
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Monto Máximo</label>
+                  <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>Monto MÃ¡ximo</label>
                   <input
                     type="number"
                     value={salesFilters.maxTotal}
                     onChange={e => handleSalesFilterChange('maxTotal', e.target.value)}
-                    placeholder="Máximo $"
+                    placeholder="MÃ¡ximo $"
                     style={{ width: '100%', padding: '0.5rem', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text)', fontSize: '0.8rem' }}
                   />
                 </div>
@@ -1541,7 +1552,7 @@ export default function FinancialControlCenter() {
               <EmptyState
                 icon={<ShoppingBag size={40} />}
                 title="No se encontraron facturas"
-                description="Modifica los filtros de búsqueda o realiza una sincronización de facturas."
+                description="Modifica los filtros de bÃºsqueda o realiza una sincronizaciÃ³n de facturas."
               />
             ) : (
               <div>
@@ -1550,18 +1561,18 @@ export default function FinancialControlCenter() {
                     <thead>
                       <tr style={{ backgroundColor: 'var(--surface-2)', borderBottom: '2px solid var(--border)', color: 'var(--text-muted)' }}>
                         <th style={{ padding: '0.85rem 1rem', cursor: 'pointer' }} onClick={() => handleSalesSort('consecutive')}>
-                          Consecutivo {salesSort.by === 'consecutive' && (salesSort.asc ? '▲' : '▼')}
+                          Consecutivo {salesSort.by === 'consecutive' && (salesSort.asc ? 'â–²' : 'â–¼')}
                         </th>
                         <th style={{ padding: '0.85rem 1rem', cursor: 'pointer' }} onClick={() => handleSalesSort('date')}>
-                          Fecha {salesSort.by === 'date' && (salesSort.asc ? '▲' : '▼')}
+                          Fecha {salesSort.by === 'date' && (salesSort.asc ? 'â–²' : 'â–¼')}
                         </th>
                         <th style={{ padding: '0.85rem 1rem' }}>Cliente</th>
-                        <th style={{ padding: '0.85rem 1rem' }}>Identificación</th>
+                        <th style={{ padding: '0.85rem 1rem' }}>IdentificaciÃ³n</th>
                         <th style={{ padding: '0.85rem 1rem', textAlign: 'right', cursor: 'pointer' }} onClick={() => handleSalesSort('total')}>
-                          Total {salesSort.by === 'total' && (salesSort.asc ? '▲' : '▼')}
+                          Total {salesSort.by === 'total' && (salesSort.asc ? 'â–²' : 'â–¼')}
                         </th>
                         <th style={{ padding: '0.85rem 1rem' }}>Estado DIAN</th>
-                        <th style={{ padding: '0.85rem 1rem' }}>Acción</th>
+                        <th style={{ padding: '0.85rem 1rem' }}>AcciÃ³n</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1569,11 +1580,11 @@ export default function FinancialControlCenter() {
                         <tr key={inv.id} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--primary)' }}>{inv.consecutive}</td>
                           <td style={{ padding: '0.85rem 1rem' }}>{inv.date}</td>
-                          <td style={{ padding: '0.85rem 1rem' }}>{inv.siigo_customers?.name || 'Cliente Genérico'}</td>
+                          <td style={{ padding: '0.85rem 1rem' }}>{inv.siigo_customers?.name || 'Cliente GenÃ©rico'}</td>
                           <td style={{ padding: '0.85rem 1rem', fontFamily: 'monospace' }}>{inv.customer_identification}</td>
                           <td style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: 700, color: '#10b981' }}>{fmtCOP(inv.total)}</td>
                           <td style={{ padding: '0.85rem 1rem' }}>
-                            <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700 }}>✅ {inv.status_dian}</span>
+                            <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700 }}>âœ… {inv.status_dian}</span>
                           </td>
                           <td style={{ padding: '0.85rem 1rem' }}>
                             <button
@@ -1593,7 +1604,7 @@ export default function FinancialControlCenter() {
                   </table>
                 </div>
 
-                {/* Controles de Paginación Real */}
+                {/* Controles de PaginaciÃ³n Real */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                     Mostrando facturas {((salesPagination.page - 1) * salesPagination.perPage) + 1} - {Math.min(salesPagination.page * salesPagination.perPage, salesPagination.totalRows)} de {salesPagination.totalRows}
@@ -1615,7 +1626,7 @@ export default function FinancialControlCenter() {
                       <ChevronLeft size={14} />
                     </button>
                     <span style={{ display: 'flex', alignItems: 'center', padding: '0 0.75rem', fontSize: '0.82rem', fontWeight: 700 }}>
-                      Pág. {salesPagination.page} / {salesPagination.totalPages}
+                      PÃ¡g. {salesPagination.page} / {salesPagination.totalPages}
                     </span>
                     <button
                       disabled={salesPagination.page >= salesPagination.totalPages}
@@ -1652,10 +1663,10 @@ export default function FinancialControlCenter() {
                 <div style={{ padding: '1.5rem', flexGrow: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem', fontSize: '0.82rem' }}>
                   <div>
                     <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.7rem', textTransform: 'uppercase' }}>Cliente</span>
-                    <strong>{salesDetail.siigo_customers?.name || 'Cliente Genérico'}</strong>
+                    <strong>{salesDetail.siigo_customers?.name || 'Cliente GenÃ©rico'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.7rem', textTransform: 'uppercase' }}>Identificación (NIT)</span>
+                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.7rem', textTransform: 'uppercase' }}>IdentificaciÃ³n (NIT)</span>
                     <strong style={{ fontFamily: 'monospace' }}>{salesDetail.customer_identification}</strong>
                   </div>
                   <div>
@@ -1668,13 +1679,13 @@ export default function FinancialControlCenter() {
                   </div>
 
                   <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-                    <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Ítems de Factura</h4>
+                    <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Ãtems de Factura</h4>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       {(salesDetail.items || []).map((it: any, index: number) => (
                         <div key={index} style={{ backgroundColor: 'var(--surface-2)', padding: '0.6rem', borderRadius: '8px', display: 'flex', justifyContent: 'space-between' }}>
                           <div>
                             <div style={{ fontWeight: 700 }}>{it.description || 'Producto'}</div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Código: {it.code} — Cant: {it.quantity}</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>CÃ³digo: {it.code} â€” Cant: {it.quantity}</div>
                           </div>
                           <span style={{ fontWeight: 700 }}>{fmtCOP((it.price || 0) * (it.quantity || 1))}</span>
                         </div>
@@ -1688,7 +1699,7 @@ export default function FinancialControlCenter() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                         {salesDetail.payments.map((p: any, index: number) => (
                           <div key={index} style={{ backgroundColor: 'var(--surface-2)', padding: '0.6rem', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', color: '#10b981' }}>
-                            <span>💳 Medio Pago ID: {p.id}</span>
+                            <span>ðŸ’³ Medio Pago ID: {p.id}</span>
                             <strong>{fmtCOP(p.value)}</strong>
                           </div>
                         ))}
@@ -1708,13 +1719,13 @@ export default function FinancialControlCenter() {
           </div>
         )}
 
-        {/* ── 5. DASHBOARD SATÉLITES ── */}
+        {/* â”€â”€ 5. DASHBOARD SATÃ‰LITES â”€â”€ */}
         {activeMenu === 'satelites' && (
           <div>
-            <PageHeader title="Dashboard Satélites" subtitle="Desempeño, calidad y rentabilidad de cada taller de confección" />
+            <PageHeader title="Dashboard SatÃ©lites" subtitle="DesempeÃ±o, calidad y rentabilidad de cada taller de confecciÃ³n" />
 
             {satellites.length === 0 ? (
-              <EmptyState icon={<Scissors size={40} />} title="Sin datos de satélites" description="Las métricas de talleres se calculan automáticamente al abrir el módulo. Asegúrate de tener inspecciones de calidad registradas." />
+              <EmptyState icon={<Scissors size={40} />} title="Sin datos de satÃ©lites" description="Las mÃ©tricas de talleres se calculan automÃ¡ticamente al abrir el mÃ³dulo. AsegÃºrate de tener inspecciones de calidad registradas." />
             ) : (
               <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', overflow: 'hidden' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem' }}>
@@ -1741,7 +1752,7 @@ export default function FinancialControlCenter() {
                         </td>
                         <td style={{ padding: '0.85rem 1rem' }}>
                           <span style={{ fontSize: '0.72rem', fontWeight: 800, color: sat.estado === 'Activo' ? '#10b981' : '#64748b' }}>
-                            {sat.estado === 'Activo' ? '🟢 Activo' : '⚫ Inactivo'}
+                            {sat.estado === 'Activo' ? 'ðŸŸ¢ Activo' : 'âš« Inactivo'}
                           </span>
                         </td>
                       </tr>
@@ -1766,7 +1777,7 @@ export default function FinancialControlCenter() {
   );
 }
 
-// ─────── Sub-componentes ───────
+// â”€â”€â”€â”€â”€â”€â”€ Sub-componentes â”€â”€â”€â”€â”€â”€â”€
 
 function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
@@ -1862,7 +1873,7 @@ function RiskBadge({ risk }: { risk: RiskLevel }) {
   const c = conf[risk] || conf.Medio;
   return (
     <span style={{ fontSize: '0.65rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', backgroundColor: c.bg, color: c.color }}>
-      {risk === 'Bajo' ? '🟢' : risk === 'Medio' ? '🟡' : '🔴'} Riesgo {risk}
+      {risk === 'Bajo' ? 'ðŸŸ¢' : risk === 'Medio' ? 'ðŸŸ¡' : 'ðŸ”´'} Riesgo {risk}
     </span>
   );
 }
@@ -1883,7 +1894,7 @@ function CustomerCard({ customer: c, onClick }: { customer: Customer; onClick: (
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', fontSize: '0.78rem', borderTop: '1px solid var(--border)', paddingTop: '0.85rem' }}>
         <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Ciudad</span><strong>{c.city_name}</strong></div>
         <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Saldo Mora</span><strong style={{ color: c.saldo_mora > 0 ? '#ef4444' : '#10b981' }}>{fmtCOP(c.saldo_mora)}</strong></div>
-        <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Cupo Crédito</span><strong>{fmtCOP(c.cupo_credito)}</strong></div>
+        <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Cupo CrÃ©dito</span><strong>{fmtCOP(c.cupo_credito)}</strong></div>
         <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Vendedor</span><strong>{c.vendedor_name}</strong></div>
       </div>
     </div>
@@ -1902,7 +1913,7 @@ function ClientDetail({ client: c, invoices, onBack, onViewInvoice }: {
   return (
     <div>
       <button onClick={onBack} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '6px', padding: '0.4rem 1rem', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', marginBottom: '1.5rem' }}>
-        ← Volver
+        â† Volver
       </button>
 
       <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '1.5rem' }}>
@@ -1918,9 +1929,9 @@ function ClientDetail({ client: c, invoices, onBack, onViewInvoice }: {
               <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>NIT</span><strong>{c.identification}</strong></div>
               <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Ciudad</span><strong>{c.city_name}, {c.state_name}</strong></div>
               <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Email</span><strong>{c.email || 'No registrado'}</strong></div>
-              <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Teléfono</span><strong>{c.phone || 'No registrado'}</strong></div>
+              <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>TelÃ©fono</span><strong>{c.phone || 'No registrado'}</strong></div>
               <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Vendedor Asignado</span><strong>{c.vendedor_name}</strong></div>
-              <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Cupo de Crédito</span><strong>{fmtCOP(c.cupo_credito)}</strong></div>
+              <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Cupo de CrÃ©dito</span><strong>{fmtCOP(c.cupo_credito)}</strong></div>
               <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Saldo en Mora</span><strong style={{ color: c.saldo_mora > 0 ? '#ef4444' : '#10b981' }}>{fmtCOP(c.saldo_mora)}</strong></div>
             </div>
           </div>
@@ -1928,12 +1939,12 @@ function ClientDetail({ client: c, invoices, onBack, onViewInvoice }: {
           {/* IA Comercial */}
           <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', padding: '1.25rem' }}>
             <h3 style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)', margin: '0 0 0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              ✨ Inteligencia Comercial (IA)
+              âœ¨ Inteligencia Comercial (IA)
             </h3>
             <div style={{ fontSize: '0.74rem', color: 'var(--text)', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              <p style={{ margin: 0 }}>🤖 <strong>Comportamiento:</strong> Rotación de compras <strong>{c.rotacion}</strong>. {c.saldo_mora > 0 ? `Tiene saldo en mora de ${fmtCOP(c.saldo_mora)} que requiere seguimiento.` : 'Al día con sus pagos.'}</p>
-              <p style={{ margin: 0 }}>📊 <strong>Total histórico facturado:</strong> {fmtCOP(totalCompras)}</p>
-              <p style={{ margin: 0 }}>💡 <strong>Recomendación:</strong> {c.riesgo === 'Alto' ? 'Enviar a proceso de cobro preventivo antes de nuevos pedidos.' : 'Cliente confiable. Evaluar incremento de cupo de crédito.'}</p>
+              <p style={{ margin: 0 }}>ðŸ¤– <strong>Comportamiento:</strong> RotaciÃ³n de compras <strong>{c.rotacion}</strong>. {c.saldo_mora > 0 ? `Tiene saldo en mora de ${fmtCOP(c.saldo_mora)} que requiere seguimiento.` : 'Al dÃ­a con sus pagos.'}</p>
+              <p style={{ margin: 0 }}>ðŸ“Š <strong>Total histÃ³rico facturado:</strong> {fmtCOP(totalCompras)}</p>
+              <p style={{ margin: 0 }}>ðŸ’¡ <strong>RecomendaciÃ³n:</strong> {c.riesgo === 'Alto' ? 'Enviar a proceso de cobro preventivo antes de nuevos pedidos.' : 'Cliente confiable. Evaluar incremento de cupo de crÃ©dito.'}</p>
             </div>
           </div>
         </div>
@@ -1952,7 +1963,7 @@ function ClientDetail({ client: c, invoices, onBack, onViewInvoice }: {
             <h3 style={{ fontSize: '0.9rem', fontWeight: 700, margin: '0 0 1rem' }}>Facturas SIIGO del Cliente</h3>
             {invoices.length === 0 ? (
               <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', textAlign: 'center', padding: '2rem' }}>
-                No hay facturas sincronizadas para este cliente. Realiza una sincronización con SIIGO.
+                No hay facturas sincronizadas para este cliente. Realiza una sincronizaciÃ³n con SIIGO.
               </p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
@@ -1972,10 +1983,10 @@ function ClientDetail({ client: c, invoices, onBack, onViewInvoice }: {
                         <td style={{ padding: '0.6rem', fontWeight: 700, color: 'var(--primary)' }}>{inv.consecutive}</td>
                         <td style={{ padding: '0.6rem' }}>{inv.date}</td>
                         <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: 700 }}>{fmtCOP(inv.total)}</td>
-                        <td style={{ padding: '0.6rem' }}><span style={{ color: '#10b981', fontSize: '0.72rem' }}>✅ {inv.status_dian || 'Aceptado DIAN'}</span></td>
+                        <td style={{ padding: '0.6rem' }}><span style={{ color: '#10b981', fontSize: '0.72rem' }}>âœ… {inv.status_dian || 'Aceptado DIAN'}</span></td>
                         <td style={{ padding: '0.6rem' }}>
                           <button onClick={() => onViewInvoice(inv)} style={{ backgroundColor: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: '5px', padding: '0.25rem 0.65rem', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}>
-                            Ver Trace →
+                            Ver Trace â†’
                           </button>
                         </td>
                       </tr>
@@ -1996,21 +2007,21 @@ function InvoiceTrace({ invoice: inv, onClose }: { invoice: Invoice; onClose: ()
   const fmt2 = (n: number) => `$${n.toLocaleString('es-CO')}`;
 
   const steps = [
-    { emoji: '🛍️', label: 'Pedido Comercial', value: `Pedido registrado en Brainer — Cliente: ${inv.siigo_customers?.name || inv.customer_identification}`, color: 'var(--primary)' },
-    { emoji: '🏭', label: 'Orden de Producción', value: 'Generada desde el pedido aprobado en el módulo de órdenes', color: 'var(--primary)' },
-    { emoji: '✂️', label: 'Corte & Insumos', value: 'Matriz de tendido y corte aprobada. Tela consumida registrada en inventario.', color: 'var(--primary)' },
-    { emoji: '🧵', label: 'Confección en Satélite', value: 'Asignado al taller externo. Liquidación registrada en control de calidad.', color: 'var(--primary)' },
-    { emoji: '✅', label: 'Control de Calidad', value: 'Prendas inspeccionadas y aprobadas. Descuentos por defecto aplicados.', color: '#10b981' },
-    { emoji: '📦', label: 'Empaque & Despacho', value: 'Guía logística generada y entregada al transportador.', color: '#10b981' },
-    { emoji: '📄', label: 'Factura SIIGO', value: `${inv.consecutive} — ${fmt2(inv.total)} — ${inv.date}`, color: '#f59e0b' },
-    { emoji: '🏦', label: 'Estado DIAN', value: `${inv.status_dian || 'Aceptado por la DIAN'}${inv.cufe ? ` — CUFE: ${inv.cufe.substring(0, 20)}...` : ''}`, color: '#10b981' },
-    { emoji: '💳', label: 'Recaudo / Pago', value: inv.payments?.length > 0 ? `${inv.payments.length} medio(s) de pago registrado(s)` : 'Pendiente de recaudo', color: inv.payments?.length > 0 ? '#10b981' : '#f59e0b' },
+    { emoji: 'ðŸ›ï¸', label: 'Pedido Comercial', value: `Pedido registrado en Brainer â€” Cliente: ${inv.siigo_customers?.name || inv.customer_identification}`, color: 'var(--primary)' },
+    { emoji: 'ðŸ­', label: 'Orden de ProducciÃ³n', value: 'Generada desde el pedido aprobado en el mÃ³dulo de Ã³rdenes', color: 'var(--primary)' },
+    { emoji: 'âœ‚ï¸', label: 'Corte & Insumos', value: 'Matriz de tendido y corte aprobada. Tela consumida registrada en inventario.', color: 'var(--primary)' },
+    { emoji: 'ðŸ§µ', label: 'ConfecciÃ³n en SatÃ©lite', value: 'Asignado al taller externo. LiquidaciÃ³n registrada en control de calidad.', color: 'var(--primary)' },
+    { emoji: 'âœ…', label: 'Control de Calidad', value: 'Prendas inspeccionadas y aprobadas. Descuentos por defecto aplicados.', color: '#10b981' },
+    { emoji: 'ðŸ“¦', label: 'Empaque & Despacho', value: 'GuÃ­a logÃ­stica generada y entregada al transportador.', color: '#10b981' },
+    { emoji: 'ðŸ“„', label: 'Factura SIIGO', value: `${inv.consecutive} â€” ${fmt2(inv.total)} â€” ${inv.date}`, color: '#f59e0b' },
+    { emoji: 'ðŸ¦', label: 'Estado DIAN', value: `${inv.status_dian || 'Aceptado por la DIAN'}${inv.cufe ? ` â€” CUFE: ${inv.cufe.substring(0, 20)}...` : ''}`, color: '#10b981' },
+    { emoji: 'ðŸ’³', label: 'Recaudo / Pago', value: inv.payments?.length > 0 ? `${inv.payments.length} medio(s) de pago registrado(s)` : 'Pendiente de recaudo', color: inv.payments?.length > 0 ? '#10b981' : '#f59e0b' },
   ];
 
   return (
     <div>
       <button onClick={onClose} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '6px', padding: '0.4rem 1rem', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', marginBottom: '1.5rem' }}>
-        ← Volver
+        â† Volver
       </button>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem' }}>
@@ -2026,7 +2037,7 @@ function InvoiceTrace({ invoice: inv, onClose }: { invoice: Invoice; onClose: ()
             <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>NIT</span><strong>{inv.customer_identification}</strong></div>
             <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Fecha</span><strong>{inv.date}</strong></div>
             <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Total Factura</span><strong style={{ fontSize: '1.1rem', color: '#10b981' }}>{fmt2(inv.total)}</strong></div>
-            <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Estado DIAN</span><span style={{ color: '#10b981', fontWeight: 700 }}>✅ {inv.status_dian || 'Aceptado'}</span></div>
+            <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Estado DIAN</span><span style={{ color: '#10b981', fontWeight: 700 }}>âœ… {inv.status_dian || 'Aceptado'}</span></div>
             {inv.cufe && <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>CUFE</span><code style={{ color: '#f59e0b', fontSize: '0.65rem', wordBreak: 'break-all' }}>{inv.cufe}</code></div>}
             {inv.observations && <div><span style={{ color: 'var(--text-muted)', display: 'block' }}>Observaciones</span><em style={{ color: 'var(--text)' }}>{inv.observations}</em></div>}
           </div>
@@ -2034,7 +2045,7 @@ function InvoiceTrace({ invoice: inv, onClose }: { invoice: Invoice; onClose: ()
           {/* Items facturados */}
           {inv.items?.length > 0 && (
             <div style={{ marginTop: '1.25rem', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-              <h4 style={{ fontSize: '0.8rem', fontWeight: 700, margin: '0 0 0.75rem', color: 'var(--text-muted)' }}>Ítems Facturados</h4>
+              <h4 style={{ fontSize: '0.8rem', fontWeight: 700, margin: '0 0 0.75rem', color: 'var(--text-muted)' }}>Ãtems Facturados</h4>
               {inv.items.map((item: any, i: number) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', padding: '0.3rem 0', borderBottom: '1px solid var(--border)' }}>
                   <span>{item.description || item.code}</span>

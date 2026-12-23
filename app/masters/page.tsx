@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import { 
   Plus, Search, Tag, Briefcase, Palette, Droplets, MoreVertical, X, Loader2, 
   Ruler, LayoutGrid, Factory, Truck, Warehouse, Monitor, AlertTriangle, 
@@ -241,6 +242,7 @@ const fetchAll = async (queryFn: () => any) => {
 };
 
 export default function MastersPage({ isEmbed = false }: { isEmbed?: boolean }) {
+  const breiner2 = useBrainer2();
   const [activeTab, setActiveTab] = useState<string>('categories');
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -737,17 +739,27 @@ export default function MastersPage({ isEmbed = false }: { isEmbed?: boolean }) 
           })}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Base de Datos
-            </span>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Settings size={24} />
-              </div>
-              {config.title}
-            </h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>Gestión de datos técnicos del sistema.</p>
+          <div style={{ flex: 1 }}>
+            {breiner2 ? (
+              <BrainerHeroBanner
+                title={config.title}
+                subtitle="Gestión de datos técnicos del sistema"
+                icon={<Settings size={28} />}
+              />
+            ) : (
+              <>
+                <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Base de Datos
+                </span>
+                <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Settings size={24} />
+                  </div>
+                  {config.title}
+                </h1>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>Gestión de datos técnicos del sistema.</p>
+              </>
+            )}
           </div>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             {activeTab === 'products' && (

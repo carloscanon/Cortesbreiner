@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import {
   Store, Plus, Trash2, Edit3, Settings, ShieldAlert,
   BarChart3, RefreshCw, Layers, CheckCircle2, XCircle, AlertTriangle,
@@ -226,6 +227,7 @@ export function parsePriceListRules(pl: any) {
 }
 
 export default function StoreAdminPage() {
+  const breiner2 = useBrainer2();
   const { profile } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('stores');
 
@@ -947,157 +949,266 @@ export default function StoreAdminPage() {
     }
   };
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const loadedGroupsRef = useRef<Set<string>>(new Set());
+  const [loadingMoreSales, setLoadingMoreSales] = useState(false);
+  const [hasMoreSales, setHasMoreSales] = useState(true);
 
-  const fetchData = async () => {
-    setLoading(true);
+  const loadMoreSales = async () => {
+    if (loadingMoreSales) return;
+    setLoadingMoreSales(true);
     try {
-      const [
-        { data: st },
-        { data: reg },
-        { data: ses },
-        { data: promo },
-        { data: fgInv },
-        { data: wh },
-        prod,
-        { data: col },
-        { data: sz },
-        sales
-      ] = await Promise.all([
-        supabase.from('stores').select('*, warehouses:bodega_asociada_id(id, nombre_bodega)').order('codigo'),
-        supabase.from('pos_registers').select('*, stores(nombre)').order('codigo_caja'),
-        supabase.from('pos_cash_sessions').select('*, pos_registers(*, stores(*))').order('fecha_apertura', { ascending: false }).limit(100),
-        supabase.from('pos_promotions').select('*').order('created_at', { ascending: false }),
-        supabase
-          .from('finished_goods_stock')
-          .select('*, warehouses(id, nombre_bodega), products(id, nombre_producto, codigo_referencia, imagen_url), colors(id, nombre_color, codigo_color), sizes(id, nombre_talla, codigo_talla)')
-          .gt('cantidad_disponible', 0)
-          .order('created_at', { ascending: false })
-          .limit(1000),
-        supabase.from('warehouses').select('*').eq('estado', 'activo'),
-        fetchAllPages(supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url, categories(id, categoria)').order('nombre_producto')),
-        supabase.from('colors').select('*'),
-        supabase.from('sizes').select('*').order('orden_visual'),
-        fetchAllPages(
-          supabase
-            .from('pos_sales')
-            .select('*, stores(id, codigo, nombre), pos_payments(*), pos_sale_items(*, products(id, nombre_producto, codigo_referencia), colors(id, nombre_color), sizes(id, codigo_talla))')
-            .order('created_at', { ascending: false })
-        )
-      ]);
-      
-      let profs: any[] = [];
+      const from = salesList.length;
+      const { data } = await supabase
+        .from('pos_sales')
+        .select('id, consecutive, created_at, total, estado, store_id, client_name, client_document, vendedor, concepto_venta, observaciones, stores(id, codigo, nombre), pos_payments(metodo_pago, monto)')
+        .order('created_at', { ascending: false })
+        .range(from, from + 199);
+      if (data && data.length > 0) {
+        setSalesList(prev => {
+          const existing = new Set(prev.map((s: any) => s.id));
+          const next = data.filter((s: any) => !existing.has(s.id));
+          return [...prev, ...next];
+        });
+        if (data.length < 200) setHasMoreSales(false);
+      } else {
+        setHasMoreSales(false);
+      }
+    } finally {
+      setLoadingMoreSales(false);
+    }
+  };
+
+  const fetchCoreData = async () => {
+    const [{ data: st }, { data: reg }, { data: wh }, targetsRes] = await Promise.all([
+      supabase.from('stores').select('*, warehouses:bodega_asociada_id(id, nombre_bodega)').order('codigo'),
+      supabase.from('pos_registers').select('*, stores(nombre)').order('codigo_caja'),
+      supabase.from('warehouses').select('*').eq('estado', 'activo'),
+      supabase.from('settings').select('*').eq('key', 'pos_store_monthly_targets').maybeSingle()
+    ]);
+
+    // Ensure profilesList is loaded so the "Responsable Tienda" dropdown in Nueva/Editar Sucursal is always populated
+    if (profilesList.length === 0) {
       try {
         const res = await fetch('/api/users/list');
         if (res.ok) {
           const data = await res.json();
-          profs = data.users || [];
+          setProfilesList(data.users || []);
         } else {
           const { data } = await supabase.from('profiles').select('id, full_name, email');
-          profs = data || [];
+          setProfilesList(data || []);
         }
-      } catch (e) {
+      } catch {
         const { data } = await supabase.from('profiles').select('id, full_name, email');
-        profs = data || [];
+        setProfilesList(data || []);
       }
+    }
 
-      // Safe fetch for staff shifts
-      let shData: any[] = [];
+    let targetsMap: Record<string, number> = {};
+    if (targetsRes?.data?.value) {
       try {
-        const { data } = await supabase.from('store_staff_shifts').select('*, stores(nombre)').order('fecha', { ascending: false });
-        shData = data || [];
-      } catch (err) {
-        console.warn("Table store_staff_shifts does not exist or has RLS error.");
+        targetsMap = JSON.parse(targetsRes.data.value);
+      } catch (e) {
+        console.warn('Could not parse targets:', e);
       }
+    }
 
-      // Safe fetch for price lists + sync categories from master table
-      let plData: any[] = [];
-      let pliData: any[] = [];
-      let masterCatsData: any[] = [];
-      try {
-        const [{ data: lists }, { data: items }, { data: catsRes }] = await Promise.all([
-          supabase.from('pos_price_lists').select('*').order('nombre'),
-          supabase.from('pos_price_list_items').select('*'),
-          supabase.from('categories').select('*').order('categoria')
+    const enrichedStores = (st || []).map((s: any) => ({
+      ...s,
+      meta_mensual: Number(targetsMap[s.id]) || Number(s.meta_mensual) || 0
+    }));
+
+    setStores(enrichedStores);
+    setRegisters(reg || []);
+    setWarehouses(wh || []);
+  };
+
+  const loadTabData = async (tab: TabType, force = false) => {
+    const loaded = loadedGroupsRef.current;
+    const tasks: Promise<void>[] = [];
+
+    if ((tab === 'dashboard' || tab === 'sessions' || tab === 'sales_billing') && (force || !loaded.has('sales_sessions'))) {
+      loaded.add('sales_sessions');
+      tasks.push((async () => {
+        const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        const [{ data: ses }, sales] = await Promise.all([
+          supabase.from('pos_cash_sessions').select('*, pos_registers(*, stores(*))').order('fecha_apertura', { ascending: false }).limit(50),
+          supabase
+            .from('pos_sales')
+            .select('id, consecutive, created_at, total, estado, store_id, client_name, client_document, vendedor, concepto_venta, observaciones, stores(id, codigo, nombre), pos_payments(metodo_pago, monto)')
+            .gte('created_at', thirtyDaysAgoIso)
+            .order('created_at', { ascending: false })
+            .limit(150)
+            .then(r => r.data || [])
         ]);
-        plData = lists || [];
-        pliData = items || [];
-        masterCatsData = (catsRes || []).filter((c: any) => (c.categoria || '').trim() !== '');
+        setSessions(ses || []);
+        setSalesList(sales || []);
+      })());
+    }
 
-        // Validar categorías nuevas del maestro y vincularlas a todas las listas de precios si faltan
-        if (plData.length > 0 && masterCatsData.length > 0) {
-          const existingKeys = new Set(
-            pliData
-              .filter(it => it.price_list_id && it.categoria)
-              .map(it => `${it.price_list_id}__${String(it.categoria).trim().toUpperCase()}`)
-          );
-          const missingLinks: any[] = [];
-          for (const pl of plData) {
-            for (const mc of masterCatsData) {
-              const catName = String(mc.categoria).trim();
-              const k = `${pl.id}__${catName.toUpperCase()}`;
-              if (!existingKeys.has(k)) {
-                existingKeys.add(k);
-                const matchingProd = (prod || []).find((p: any) => p.category_id === mc.id || (p.categoria || '').trim().toUpperCase() === catName.toUpperCase());
-                missingLinks.push({
-                  price_list_id: pl.id,
-                  product_id: matchingProd?.id || null,
-                  categoria: catName,
-                  precio: 0,
-                  tipo_descuento: 'porcentaje',
-                  valor_descuento: null
-                });
+    if (tab === 'inventory_monitoring' && (force || !loaded.has('inventory'))) {
+      loaded.add('inventory');
+      tasks.push((async () => {
+        const [{ data: fgInv }, prod, { data: col }, { data: sz }] = await Promise.all([
+          supabase
+            .from('finished_goods_stock')
+            .select('*, warehouses(id, nombre_bodega), products(id, nombre_producto, codigo_referencia, imagen_url), colors(id, nombre_color, codigo_color), sizes(id, nombre_talla, codigo_talla)')
+            .gt('cantidad_disponible', 0)
+            .order('created_at', { ascending: false })
+            .limit(300),
+          loaded.has('products')
+            ? Promise.resolve(null)
+            : fetchAllPages(supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url, categories(id, categoria)').order('nombre_producto')),
+          supabase.from('colors').select('*'),
+          supabase.from('sizes').select('*').order('orden_visual')
+        ]);
+        setStoreInventory(fgInv || []);
+        if (prod) {
+          loaded.add('products');
+          setProducts(prod);
+        }
+        setColors(col || []);
+        setSizes(sz || []);
+      })());
+    }
+
+    if (tab === 'promotions' && (force || !loaded.has('promotions'))) {
+      loaded.add('promotions');
+      tasks.push((async () => {
+        const [{ data: promo }, prod, { data: catsRes }] = await Promise.all([
+          supabase.from('pos_promotions').select('*').order('created_at', { ascending: false }),
+          loaded.has('products')
+            ? Promise.resolve(null)
+            : fetchAllPages(supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url, categories(id, categoria)').order('nombre_producto')),
+          loaded.has('categories') ? Promise.resolve({ data: null }) : supabase.from('categories').select('*').order('categoria')
+        ]);
+        setPromotions(promo || []);
+        if (prod) {
+          loaded.add('products');
+          setProducts(prod);
+        }
+        if (catsRes) {
+          loaded.add('categories');
+          setMasterCategories(catsRes.filter((c: any) => (c.categoria || '').trim() !== ''));
+        }
+      })());
+    }
+
+    if (tab === 'shifts' && (force || !loaded.has('shifts'))) {
+      loaded.add('shifts');
+      tasks.push((async () => {
+        try {
+          const { data } = await supabase.from('store_staff_shifts').select('*, stores(nombre)').order('fecha', { ascending: false }).limit(200);
+          setShifts(data || []);
+        } catch (err) {
+          console.warn('Table store_staff_shifts does not exist or has RLS error.');
+        }
+        try {
+          const res = await fetch('/api/users/list');
+          if (res.ok) {
+            const data = await res.json();
+            setProfilesList(data.users || []);
+          } else {
+            const { data } = await supabase.from('profiles').select('id, full_name, email');
+            setProfilesList(data || []);
+          }
+        } catch (e) {
+          const { data } = await supabase.from('profiles').select('id, full_name, email');
+          setProfilesList(data || []);
+        }
+      })());
+    }
+
+    if (tab === 'price_lists' && (force || !loaded.has('price_lists'))) {
+      loaded.add('price_lists');
+      tasks.push((async () => {
+        try {
+          const [{ data: lists }, items, { data: catsRes }, prod] = await Promise.all([
+            supabase.from('pos_price_lists').select('*').order('nombre'),
+            fetchAllPages(supabase.from('pos_price_list_items').select('*').order('id')),
+            supabase.from('categories').select('*').order('categoria'),
+            loaded.has('products')
+              ? Promise.resolve(null)
+              : fetchAllPages(supabase.from('products').select('id, nombre_producto, codigo_referencia, precio, categoria, category_id, imagen_url, categories(id, categoria)').order('nombre_producto'))
+          ]);
+          const plData = lists || [];
+          let pliData = items || [];
+          const masterCatsData = (catsRes || []).filter((c: any) => (c.categoria || '').trim() !== '');
+          loaded.add('categories');
+          if (prod) {
+            loaded.add('products');
+            setProducts(prod);
+          }
+          if (plData.length > 0 && masterCatsData.length > 0) {
+            const existingKeys = new Set(
+              pliData
+                .filter(it => it.price_list_id && it.categoria)
+                .map(it => `${it.price_list_id}__${String(it.categoria).trim().toUpperCase()}`)
+            );
+            const missingLinks: any[] = [];
+            for (const pl of plData) {
+              for (const mc of masterCatsData) {
+                const catName = String(mc.categoria).trim();
+                const k = `${pl.id}__${catName.toUpperCase()}`;
+                if (!existingKeys.has(k)) {
+                  existingKeys.add(k);
+                  const matchingProd = (prod || products || []).find((p: any) => p.category_id === mc.id || (p.categoria || '').trim().toUpperCase() === catName.toUpperCase());
+                  missingLinks.push({
+                    price_list_id: pl.id,
+                    product_id: matchingProd?.id || null,
+                    categoria: catName,
+                    precio: 0,
+                    tipo_descuento: 'porcentaje',
+                    valor_descuento: null
+                  });
+                }
+              }
+            }
+            if (missingLinks.length > 0) {
+              const { data: insertedLinks } = await supabase.from('pos_price_list_items').insert(missingLinks).select('*');
+              if (insertedLinks && insertedLinks.length > 0) {
+                pliData = [...pliData, ...insertedLinks];
               }
             }
           }
-          if (missingLinks.length > 0) {
-            const { data: insertedLinks } = await supabase.from('pos_price_list_items').insert(missingLinks).select('*');
-            if (insertedLinks && insertedLinks.length > 0) {
-              pliData = [...pliData, ...insertedLinks];
-            }
-          }
+          setPriceLists(plData);
+          setPriceListItems(pliData);
+          setMasterCategories(masterCatsData);
+          const mapping: { [key: string]: string } = {};
+          pliData.forEach((item: any) => {
+            mapping[`${item.price_list_id}_${item.product_id}`] = String(item.precio);
+          });
+          setPricingInputs(mapping);
+        } catch (err) {
+          console.warn('Tables pos_price_lists or pos_price_list_items do not exist yet.');
         }
-      } catch (err) {
-        console.warn("Tables pos_price_lists or pos_price_list_items do not exist yet.");
-      }
+      })());
+    }
 
-      // Load store monthly targets from database settings table
-      let targetsMap: Record<string, number> = {};
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
+    }
+  };
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
       try {
-        const { data: targetsSetting } = await supabase
-          .from('settings')
-          .select('*')
-          .eq('key', 'pos_store_monthly_targets')
-          .maybeSingle();
-        if (targetsSetting?.value) {
-          targetsMap = JSON.parse(targetsSetting.value);
-        }
-      } catch (err) {
-        console.warn("Could not load targets from settings table:", err);
+        await fetchCoreData();
+      } finally {
+        setLoading(false);
       }
+    })();
+  }, []);
 
-      const enrichedStores = (st || []).map((s: any) => ({
-        ...s,
-        meta_mensual: Number(targetsMap[s.id]) || Number(s.meta_mensual) || 0
-      }));
+  useEffect(() => {
+    loadTabData(activeTab);
+  }, [activeTab]);
 
-      setStores(enrichedStores);
-      setRegisters(reg || []);
-      setSessions(ses || []);
-      setPromotions(promo || []);
-      setStoreInventory(fgInv || []);
-      setWarehouses(wh || []);
-      setProducts(prod || []);
-      setColors(col || []);
-      setSizes(sz || []);
-      setProfilesList(profs || []);
-      setSalesList(sales || []);
-      setShifts(shData);
-      setPriceLists(plData);
-      setPriceListItems(pliData);
-      setMasterCategories(masterCatsData);
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      loadedGroupsRef.current.clear();
+      await Promise.all([fetchCoreData(), loadTabData(activeTab, true)]);
 
       // Fetch visual themes
       let themesData: any[] = [];
@@ -1108,13 +1219,6 @@ export default function StoreAdminPage() {
         console.warn("Table pos_themes does not exist or has RLS error.");
       }
       setThemes(themesData);
-
-      // Populate pricing inputs mapping
-      const mapping: { [key: string]: string } = {};
-      pliData.forEach(item => {
-        mapping[`${item.price_list_id}_${item.product_id}`] = String(item.precio);
-      });
-      setPricingInputs(mapping);
 
       // Fetch chat rooms
       await fetchChatRooms();
@@ -1652,23 +1756,37 @@ export default function StoreAdminPage() {
             item => item.price_list_id === targetListId && (item.categoria || '').trim().toUpperCase() === catUpper
           );
           if (!isNaN(numVal) && numVal > 0) {
-            if (existingCatItem) {
-              await supabase.from('pos_price_list_items').update({
-                tipo_descuento: rule.type || 'precio_fijo',
-                valor_descuento: numVal
-              }).eq('id', existingCatItem.id);
-            } else {
-              await supabase.from('pos_price_list_items').insert([{
+            const ruleType = rule.type || 'precio_fijo';
+            const payload = {
+              tipo_descuento: ruleType,
+              valor_descuento: numVal,
+              precio: ruleType === 'precio_fijo' ? numVal : 0
+            };
+            // Delete any duplicate/stale rows for this list + category so there is always a single source of truth
+            const { error: delErr } = await supabase
+              .from('pos_price_list_items')
+              .delete()
+              .eq('price_list_id', targetListId)
+              .ilike('categoria', catName.trim())
+              .is('product_id', null);
+            if (delErr) throw delErr;
+
+            const { error: insErr } = await supabase
+              .from('pos_price_list_items')
+              .insert([{
                 price_list_id: targetListId,
                 categoria: catName.trim(),
-                tipo_descuento: rule.type || 'precio_fijo',
-                valor_descuento: numVal
+                ...payload
               }]);
-            }
-          } else if (existingCatItem && existingCatItem.valor_descuento !== null) {
-            await supabase.from('pos_price_list_items').update({
-              valor_descuento: null
-            }).eq('id', existingCatItem.id);
+            if (insErr) throw insErr;
+          } else if (existingCatItem && (existingCatItem.valor_descuento !== null || Number(existingCatItem.precio) > 0)) {
+            const { error: clrErr } = await supabase
+              .from('pos_price_list_items')
+              .delete()
+              .eq('price_list_id', targetListId)
+              .ilike('categoria', catName.trim())
+              .is('product_id', null);
+            if (clrErr) throw clrErr;
           }
         }
       }
@@ -2697,11 +2815,20 @@ export default function StoreAdminPage() {
     <div style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       
       {/* Header */}
+      {breiner2 && (
+        <BrainerHeroBanner
+          title="Administración de Tiendas (POS)"
+          subtitle="Panel centralizado para control de sucursales, turnos de personal, listas de precios, terminales y arqueos comerciales"
+          icon={<Store size={28} />}
+        />
+      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: '900', color: 'var(--text)', margin: 0 }}>Administración de Tiendas (POS)</h1>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>Panel centralizado para control de sucursales, turnos de personal, listas de precios, terminales y arqueos comerciales</p>
-        </div>
+        {!breiner2 && (
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: '900', color: 'var(--text)', margin: 0 }}>Administración de Tiendas (POS)</h1>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>Panel centralizado para control de sucursales, turnos de personal, listas de precios, terminales y arqueos comerciales</p>
+          </div>
+        )}
 
         {activeTab !== 'dashboard' && activeTab !== 'sessions' && activeTab !== 'sales_billing' && activeTab !== 'ux_manager' && (
           <button
@@ -3855,10 +3982,16 @@ export default function StoreAdminPage() {
                                               const cName = String(item.categoria).trim();
                                               const cUp = cName.toUpperCase();
                                               if (cUp === 'BODY' || cUp === 'TOP' || cUp === 'CROP TOP' || cUp === 'CROP-TOP' || cUp.includes('CROP')) return;
-                                              if (item.valor_descuento !== null && item.valor_descuento !== undefined && Number(item.valor_descuento) > 0) {
+                                              const savedVal =
+                                                item.valor_descuento !== null && item.valor_descuento !== undefined && Number(item.valor_descuento) > 0
+                                                  ? item.valor_descuento
+                                                  : Number(item.precio) > 0
+                                                    ? item.precio
+                                                    : null;
+                                              if (savedVal !== null) {
                                                 extraRulesMap[cName] = {
                                                   type: item.tipo_descuento || 'precio_fijo',
-                                                  val: String(item.valor_descuento)
+                                                  val: String(savedVal)
                                                 };
                                               }
                                             });
@@ -4896,6 +5029,9 @@ export default function StoreAdminPage() {
                   stores={stores}
                   supabase={supabase}
                   onRefreshSales={fetchData}
+                  onLoadMoreSales={loadMoreSales}
+                  loadingMoreSales={loadingMoreSales}
+                  hasMoreSales={hasMoreSales}
                   getSaleConcept={getSaleConcept}
                   getConceptInfo={getConceptInfo}
                   salesConcepts={salesConcepts}

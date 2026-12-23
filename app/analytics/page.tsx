@@ -1,5 +1,6 @@
 'use client';
 
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import { 
   BarChart, 
   Bar, 
@@ -48,12 +49,21 @@ const wasteData = [
 ];
 
 export default function AnalyticsPage() {
+  const breiner2 = useBrainer2();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      <div>
-        <h1>Reportes e Inteligencia de Negocio</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Análisis profundo de la eficiencia operativa y desperdicios.</p>
-      </div>
+      {breiner2 ? (
+        <BrainerHeroBanner
+          title="Reportes e Inteligencia de Negocio"
+          subtitle="Análisis profundo de la eficiencia operativa y desperdicios"
+          icon={<Activity size={28} />}
+        />
+      ) : (
+        <div>
+          <h1>Reportes e Inteligencia de Negocio</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Análisis profundo de la eficiencia operativa y desperdicios.</p>
+        </div>
+      )}
 
       <div className="dashboard-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="card">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import { 
   DollarSign, 
   TrendingUp, 
@@ -29,6 +30,7 @@ import {
 } from 'recharts';
 
 export default function CostsPage() {
+  const breiner2 = useBrainer2();
   const [orders, setOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [fabricsMaster, setFabricsMaster] = useState<any[]>([]);
@@ -456,22 +458,30 @@ export default function CostsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', paddingBottom: '3rem' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Módulo Administrativo
-          </span>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <DollarSign size={24} />
-            </div>
-            Control de Costos
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-            Monitorea costos reales frente a estimados, control de mermas e inventarios.
-          </p>
+      {breiner2 ? (
+        <BrainerHeroBanner
+          title="Control de Costos"
+          subtitle="Monitorea costos reales frente a estimados, control de mermas e inventarios"
+          icon={<DollarSign size={28} />}
+        />
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div>
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Módulo Administrativo
+            </span>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: '950', margin: '0.25rem 0 0', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div style={{ padding: '0.5rem', backgroundColor: '#80082E', borderRadius: '12px', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <DollarSign size={24} />
+              </div>
+              Control de Costos
+            </h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
+              Monitorea costos reales frente a estimados, control de mermas e inventarios.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Loading state */}
       {loading ? (

@@ -5,12 +5,21 @@ import FabricsInventory from '@/components/FabricsInventory';
 import FinishedGoodsInventory from '@/components/FinishedGoodsInventory';
 import AccessoriesInventory from '@/components/AccessoriesInventory';
 import { Package, Layers, Tag } from 'lucide-react';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 
 export default function ConsolidatedInventoryPage() {
+  const breiner2 = useBrainer2();
   const [activeInventory, setActiveInventory] = useState<'terminado' | 'telas' | 'accesorios'>('terminado');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '4rem' }}>
+      {breiner2 && (
+        <BrainerHeroBanner
+          title="Inventario Operativo General"
+          subtitle="Gestión de Materia Prima, Accesorios e Insumos y Producto Terminado"
+          icon={<Package size={28} />}
+        />
+      )}
       {/* Unified Tab Switcher */}
       <div style={{ 
         display: 'flex', 
@@ -24,6 +33,7 @@ export default function ConsolidatedInventoryPage() {
         border: '1px solid #f1f5f9',
         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02), 0 2px 4px -1px rgba(0,0,0,0.01)'
       }}>
+        {!breiner2 ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <div style={{ 
             width: '40px', 
@@ -43,6 +53,7 @@ export default function ConsolidatedInventoryPage() {
             <p style={{ color: '#64748b', fontSize: '0.75rem', margin: 0 }}>Gestión de Materia Prima, Accesorios e Insumos y Producto Terminado</p>
           </div>
         </div>
+        ) : <div />}
 
         <div style={{ 
           display: 'flex', 

@@ -112,8 +112,9 @@ export async function POST(request: Request) {
       throw updateSaleErr;
     }
 
-    // 4. Restore individual_garments
+    // 4. Restore individual_garments (inventory + sellable state)
     let restoredGarmentsCount = 0;
+    let garmentRestoreError: string | null = null;
     if (barcodesToRestore.length > 0 && targetWarehouseId) {
       const { data: updatedGarms, error: gErr } = await supabase
         .from('individual_garments')
@@ -123,6 +124,7 @@ export async function POST(request: Request) {
           status: 'Aprobada',
           defect_checklist: {
             is_sold: false,
+            sale_id: null,
             restored_at: new Date().toISOString(),
             restored_by: userEmail || 'Nota Crédito',
             credit_note_ref: ticketRef,
@@ -134,8 +136,29 @@ export async function POST(request: Request) {
         .in('barcode', barcodesToRestore)
         .select();
 
-      if (!gErr && updatedGarms) {
+      if (gErr) {
+        console.error('Error restoring individual_garments on credit note:', gErr);
+        garmentRestoreError = gErr.message || 'Error actualizando prendas serializadas';
+      } else if (updatedGarms) {
         restoredGarmentsCount = updatedGarms.length;
+      }
+    }
+
+    // 4b. Register refund movement in pos_cash_movements if the sale belongs to a session
+    if (sale.session_id && Number(sale.total) > 0) {
+      try {
+        await supabase.from('pos_cash_movements').insert({
+          session_id: sale.session_id,
+          store_id: store?.id || sale.store_id || null,
+          tipo_movimiento: 'egreso',
+          monto: Number(sale.total) || 0,
+          concepto: `Devolución dinero Nota Crédito #${ticketRef}`,
+          observaciones: `Anulación de venta #${ticketRef} - ${reason}`,
+          usuario: userEmail || 'Admin',
+          created_at: new Date().toISOString()
+        });
+      } catch (cmErr) {
+        console.warn('Could not insert pos_cash_movements refund (non-blocking):', cmErr);
       }
     }
 
@@ -234,9 +257,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Nota Crédito procesada exitosamente para el ticket ${ticketRef}. Inventario restaurado (${restoredGarmentsCount} prendas serializadas reincorporadas a bodega).`,
+      message: garmentRestoreError
+        ? `Nota Crédito procesada para ${ticketRef}, pero hubo una advertencia restaurando prendas: ${garmentRestoreError}`
+        : `Nota Crédito procesada exitosamente para el ticket ${ticketRef}. Dinero retornado a caja e inventario restaurado (${restoredGarmentsCount} prendas listas para volver a vender).`,
       ticket: ticketRef,
-      restoredGarmentsCount
+      restoredGarmentsCount,
+      warning: garmentRestoreError || undefined
     });
   } catch (error: any) {
     console.error('Error generating credit note:', error);

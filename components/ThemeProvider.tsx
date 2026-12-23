@@ -262,5 +262,29 @@ export default function ThemeProvider() {
     };
   }, []);
 
+  // Parametrización del primer campo de todas las grillas
+  useEffect(() => {
+    const applyGridCfg = (cfg: any) => {
+      if (!cfg) return;
+      const root = document.documentElement;
+      if (cfg.color) root.style.setProperty('--grid-first-col-color', cfg.color);
+      if (cfg.size) root.style.setProperty('--grid-first-col-size', `${cfg.size}px`);
+      if (cfg.font) root.style.setProperty('--grid-first-col-font', cfg.font);
+    };
+    supabase
+      .from('company_params')
+      .select('value')
+      .eq('name', 'brainer2_grid_config')
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.value) {
+          try { applyGridCfg(JSON.parse(data.value)); } catch (e) {}
+        }
+      });
+    const onGridChange = (e: Event) => applyGridCfg((e as CustomEvent<any>).detail);
+    window.addEventListener('brainer2-grid-config-changed', onGridChange);
+    return () => window.removeEventListener('brainer2-grid-config-changed', onGridChange);
+  }, []);
+
   return null;
 }

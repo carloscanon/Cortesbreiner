@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import {
   Package,
   Building2,
@@ -154,6 +155,7 @@ function isSameWarehouse(item: any, w: any) {
 }
 
 export default function FinishedGoodsWMSControlTower() {
+  const breiner2 = useBrainer2();
   const { user, profile } = useAuth();
   const roleNameStr = (profile?.roles?.name || profile?.role?.name || profile?.role_id || '').toLowerCase();
   const isSuperAdmin = roleNameStr.includes('super') || user?.email?.toLowerCase().includes('admin') || profile?.role_id === 'superadmin' || profile?.role_id === '919e9d20-54fe-4e89-845f-0292c3af3d2e';
@@ -626,6 +628,15 @@ export default function FinishedGoodsWMSControlTower() {
     }}>
 
       {/* ── TOPBAR NAVEGACIÓN Y ACCIONES ── */}
+      {breiner2 && (
+        <div style={{ marginBottom: '1.25rem', width: '100%' }}>
+          <BrainerHeroBanner
+            title="Inventario de Producto Terminado & Bodegas"
+            subtitle="Control Tower & Bodegas — Cortes Breiner WMS / ERP"
+            icon={<Building2 size={28} />}
+          />
+        </div>
+      )}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -640,6 +651,7 @@ export default function FinishedGoodsWMSControlTower() {
         boxShadow: darkMode ? '0 10px 25px -5px rgba(0,0,0,0.5)' : '0 4px 6px -1px rgba(0,0,0,0.03)'
       }}>
         {/* Marca & Breadcrumb */}
+        {!breiner2 ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
           <div style={{
             width: '44px',
@@ -665,6 +677,7 @@ export default function FinishedGoodsWMSControlTower() {
             </h1>
           </div>
         </div>
+        ) : <div />}
 
         {/* Acciones Topbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -927,7 +940,7 @@ export default function FinishedGoodsWMSControlTower() {
       {/* ── 8 KPIs EJECUTIVOS DE CONTROL TOWER ── */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: executiveMode ? 'repeat(auto-fit, minmax(280px, 1fr))' : 'repeat(auto-fit, minmax(220px, 1fr))',
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
         gap: '1rem',
         marginBottom: '1.5rem'
       }}>

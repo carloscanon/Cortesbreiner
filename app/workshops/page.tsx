@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import {
   Plus, MapPin, Phone, Star, Users, Search,
   Trash2, X, Loader2, Edit2, Factory, Save, BarChart3, Coins, Layers,
@@ -23,6 +24,7 @@ const EMPTY_FORM = {
 };
 
 export default function WorkshopsPage() {
+  const breiner2 = useBrainer2();
   const { config } = useAuth();
   const avatarSize = config?.['workshop_avatar_size'] || 'normal';
   let avatarWidth = '45px';
@@ -922,6 +924,26 @@ export default function WorkshopsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       {/* Header */}
+      {breiner2 ? (
+        <BrainerHeroBanner
+          title="Talleres Satélite"
+          subtitle="Administra tus talleres externos y controla la producción delegada"
+          icon={<Factory size={28} />}
+          actions={
+            <button
+              onClick={() => setShowWorkshopsHelp(true)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                padding: '0.5rem 1rem', borderRadius: '10px',
+                backgroundColor: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.3)',
+                color: 'white', fontWeight: '700', fontSize: '0.8rem', cursor: 'pointer'
+              }}
+            >
+              <HelpCircle size={16} /> Guía de Uso
+            </button>
+          }
+        />
+      ) : (
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -956,6 +978,7 @@ export default function WorkshopsPage() {
           </button>
         </div>
       </div>
+      )}
 
       {/* Modal de Ayuda del módulo Talleres */}
       {showWorkshopsHelp && (

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import { 
   UploadCloud, FileText, CheckCircle, AlertTriangle, 
   ArrowLeft, RefreshCw, Layers, Droplets, Save, X, Loader2, RotateCcw, Settings2,
@@ -20,6 +21,7 @@ interface ParsedFabric {
 }
 
 export default function DesignSubmodulePage() {
+  const breiner2 = useBrainer2();
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -1078,17 +1080,40 @@ export default function DesignSubmodulePage() {
     <div style={{ padding: '2rem', maxWidth: '1400px', margin: '0 auto' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2.5rem' }}>
-        <div>
-          <button onClick={() => router.push('/orders')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '1rem', fontWeight: '600' }}>
-            <ArrowLeft size={16} /> Volver a Órdenes
-          </button>
-          <h1 style={{ fontSize: '2rem', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <Layers size={32} style={{ color: 'var(--primary)' }} /> Submódulo de Diseño
-          </h1>
-          <p style={{ color: 'var(--text-muted)' }}>Carga facturas electrónicas XML de la DIAN, archivos PDF o utiliza nuestra plantilla CSV/Excel para extraer telas y programar tu producción.</p>
+      {breiner2 ? (
+        <div style={{ marginBottom: '2rem' }}>
+          <BrainerHeroBanner
+            title="Submódulo de Diseño"
+            subtitle="Carga facturas electrónicas XML de la DIAN, archivos PDF o utiliza nuestra plantilla CSV/Excel para extraer telas y programar tu producción"
+            icon={<Layers size={28} />}
+            actions={
+              <button
+                onClick={() => router.push('/orders')}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.5rem',
+                  padding: '0.5rem 1rem', borderRadius: '10px',
+                  backgroundColor: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.3)',
+                  color: 'white', fontWeight: '700', fontSize: '0.8rem', cursor: 'pointer'
+                }}
+              >
+                <ArrowLeft size={16} /> Volver a Órdenes
+              </button>
+            }
+          />
         </div>
-      </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2.5rem' }}>
+          <div>
+            <button onClick={() => router.push('/orders')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '1rem', fontWeight: '600' }}>
+              <ArrowLeft size={16} /> Volver a Órdenes
+            </button>
+            <h1 style={{ fontSize: '2rem', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <Layers size={32} style={{ color: 'var(--primary)' }} /> Submódulo de Diseño
+            </h1>
+            <p style={{ color: 'var(--text-muted)' }}>Carga facturas electrónicas XML de la DIAN, archivos PDF o utiliza nuestra plantilla CSV/Excel para extraer telas y programar tu producción.</p>
+          </div>
+        </div>
+      )}
 
       {/* Import Mode Tabs */}
       <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', borderBottom: '1px solid #cbd5e1', paddingBottom: '0.75rem' }}>

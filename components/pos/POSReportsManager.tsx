@@ -78,6 +78,38 @@ export default function POSReportsManager({
   const [selectedSaleForCreditNote, setSelectedSaleForCreditNote] = useState<any | null>(null);
   const [creditNoteReason, setCreditNoteReason] = useState<string>('Devolución de prendas / Anulación POS');
   const [processingCreditNote, setProcessingCreditNote] = useState<boolean>(false);
+  const [creditNotesFromDb, setCreditNotesFromDb] = useState<any[]>([]);
+
+  // Fetch credit notes / annulled sales directly from Supabase so pagination never hides them
+  useEffect(() => {
+    if (filterStatus !== 'nota_credito' && filterStatus !== 'anulada') return;
+    let cancelled = false;
+    const loadCreditNotes = async () => {
+      try {
+        let query = supabase
+          .from('pos_sales')
+          .select('*, stores(id, codigo, nombre), pos_payments(*)')
+          .eq('estado', 'anulada')
+          .order('created_at', { ascending: false })
+          .limit(500);
+        if (isStoreAdminView && internalStoreId !== 'all') {
+          query = query.eq('store_id', internalStoreId);
+        } else if (!isStoreAdminView && currentSelectedStore?.id) {
+          query = query.eq('store_id', currentSelectedStore.id);
+        }
+        const { data, error } = await query;
+        if (!error && !cancelled) {
+          setCreditNotesFromDb(data || []);
+        }
+      } catch (e) {
+        console.warn('Error loading credit notes from DB:', e);
+      }
+    };
+    loadCreditNotes();
+    return () => {
+      cancelled = true;
+    };
+  }, [filterStatus, isStoreAdminView, internalStoreId, currentSelectedStore?.id, supabase]);
 
   // Fetch sales and sold items for shift details modal
   useEffect(() => {
@@ -163,7 +195,18 @@ export default function POSReportsManager({
 
   // Filter sales list based on store & selected filters
   const filteredSales = useMemo(() => {
-    return salesLogs.filter((s: any) => {
+    const sourceList = (() => {
+      if ((filterStatus === 'nota_credito' || filterStatus === 'anulada') && creditNotesFromDb.length > 0) {
+        const map = new Map<string, any>();
+        for (const s of salesLogs) map.set(s.id, s);
+        for (const s of creditNotesFromDb) {
+          if (!map.has(s.id)) map.set(s.id, s);
+        }
+        return Array.from(map.values());
+      }
+      return salesLogs;
+    })();
+    return sourceList.filter((s: any) => {
       // 0. Store Filter (if in Store Admin view)
       if (isStoreAdminView && internalStoreId !== 'all') {
         const sStoreId = String(s.store_id || s.stores?.id || '');
@@ -184,8 +227,18 @@ export default function POSReportsManager({
       // 2. Status filter
       if (filterStatus !== 'all') {
         const status = (s.estado || 'completada').toLowerCase();
+        const obs = String(s.observaciones || '').toLowerCase();
+        const isCreditNote =
+          status.includes('nota') ||
+          status.includes('credit') ||
+          obs.includes('nota credito') ||
+          obs.includes('nota crédito') ||
+          obs.includes('credit note') ||
+          /\bNC\d+/i.test(obs) ||
+          obs.includes('[nc]');
         if (filterStatus === 'anulada' && status !== 'anulada') return false;
         if (filterStatus === 'completada' && status === 'anulada') return false;
+        if (filterStatus === 'nota_credito' && !isCreditNote && status !== 'anulada') return false;
       }
 
       // 3. Seller filter
@@ -228,7 +281,7 @@ export default function POSReportsManager({
 
       return true;
     });
-  }, [salesLogs, isStoreAdminView, internalStoreId, dateFilterMode, startDate, endDate, todayStr, filterStatus, filterVendedor, filterPayment, searchQuery, currentSelectedStore]);
+  }, [salesLogs, creditNotesFromDb, isStoreAdminView, internalStoreId, dateFilterMode, startDate, endDate, todayStr, filterStatus, filterVendedor, filterPayment, searchQuery, currentSelectedStore]);
 
   // Essential summary metrics calculated from filtered sales
   const summaryMetrics = useMemo(() => {
@@ -930,7 +983,14 @@ export default function POSReportsManager({
           {/* Estado de Venta Filter */}
           <select
             value={filterStatus}
-            onChange={e => { setFilterStatus(e.target.value); setCurrentPage(0); }}
+            onChange={e => {
+              const val = e.target.value;
+              setFilterStatus(val);
+              if ((val === 'nota_credito' || val === 'anulada') && dateFilterMode === 'today') {
+                setDateFilterMode('all');
+              }
+              setCurrentPage(0);
+            }}
             style={{
               padding: '0.45rem 0.75rem',
               borderRadius: '8px',
@@ -944,6 +1004,7 @@ export default function POSReportsManager({
             <option value="all">⚡ Todos los Estados</option>
             <option value="completada">✓ Solo Completadas</option>
             <option value="anulada">✕ Solo Anuladas</option>
+            <option value="nota_credito">↩ Notas Crédito / Anuladas</option>
           </select>
 
           {/* Quick Search */}

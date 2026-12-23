@@ -63,6 +63,7 @@ export default function POSExchangeModal({
   const [newGarmentQty, setNewGarmentQty] = useState<number>(1);
 
   // Payment states for surplus
+  const [customSurplusAmount, setCustomSurplusAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<string>('Efectivo');
   const [cashTendered, setCashTendered] = useState<string>('');
   const [transferRef, setTransferRef] = useState<string>('');
@@ -325,11 +326,12 @@ export default function POSExchangeModal({
     0
   );
 
-  // Surplus calculation
-  // Rule: totalNewAmount >= totalCreditAmount
-  const surplusAmount = Math.max(0, totalNewAmount - totalCreditAmount);
-  const creditDeficit = totalCreditAmount - totalNewAmount; // If > 0, replacement is cheaper than return (NOT ALLOWED)
-  const isExchangeValid = totalCreditAmount > 0 && newCart.length > 0 && totalNewAmount >= totalCreditAmount;
+  // Surplus calculation (editable by point of sale)
+  const calculatedSurplus = Math.max(0, totalNewAmount - totalCreditAmount);
+  const hasCustomSurplus = customSurplusAmount.trim() !== '';
+  const surplusAmount = hasCustomSurplus ? Math.max(0, Number(customSurplusAmount) || 0) : calculatedSurplus;
+  const creditDeficit = totalCreditAmount - totalNewAmount;
+  const isExchangeValid = totalCreditAmount > 0 && newCart.length > 0 && (totalNewAmount >= totalCreditAmount || hasCustomSurplus);
 
   // Change / Vueltas for Cash payment
   const cashNum = parseFloat(cashTendered) || 0;
@@ -375,6 +377,41 @@ export default function POSExchangeModal({
             sizesList: sizes,
             inventoryList: inventoryList
           });
+
+          // Devolver la prenda serializada a estado disponible para venta en la tienda
+          try {
+            const retBarcodes: string[] = [];
+            if (retItem.barcode) retBarcodes.push(String(retItem.barcode).trim());
+            const obsText = String(selectedSale?.observaciones || '');
+            const bMatch = obsText.match(/\[BARCODES:\s*([^\]]+)\]/i);
+            if (bMatch && bMatch[1] && retBarcodes.length === 0) {
+              bMatch[1].split(',').forEach((b: string) => {
+                const clean = b.trim();
+                if (clean && !retBarcodes.includes(clean)) retBarcodes.push(clean);
+              });
+            }
+            if (retBarcodes.length > 0) {
+              await supabase
+                .from('individual_garments')
+                .update({
+                  status: 'Aprobada',
+                  warehouse_id: currentStore?.bodega_asociada_id || null,
+                  store_id: currentStore?.id || null,
+                  defect_checklist: {
+                    is_sold: false,
+                    sale_id: null,
+                    restored_at: new Date().toISOString(),
+                    restored_by: vendedorName,
+                    reason: `Cambio de prenda Factura #${selectedSale?.consecutive || '0000'}`
+                  },
+                  notes: `Disponible para venta por cambio (Factura #${selectedSale?.consecutive || '0000'})`,
+                  updated_at: new Date().toISOString()
+                })
+                .in('barcode', retBarcodes);
+            }
+          } catch (gRestoreErr) {
+            console.warn('Error restaurando prenda serializada en cambio:', gRestoreErr);
+          }
         } else {
           // Prenda con Defecto -> Se registra en Kardex como Rechazo de Calidad
           try {
@@ -1155,12 +1192,52 @@ export default function POSExchangeModal({
                 </div>
 
                 <div>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: '800', display: 'block' }}>3. EXCEDENTE A COBRAR</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: '950', color: surplusAmount > 0 ? '#2563eb' : '#059669' }}>
-                    {surplusAmount > 0 ? `$${surplusAmount.toLocaleString('es-CO')}` : '$0 (Mano a Mano)'}
-                  </span>
-                  <span style={{ fontSize: '0.72rem', color: surplusAmount > 0 ? '#2563eb' : '#059669', display: 'block', marginTop: '0.1rem', fontWeight: '700' }}>
-                    {surplusAmount > 0 ? 'Cobro adicional al cliente' : 'Sin excedente requerido'}
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: '800', display: 'block' }}>3. EXCEDENTE A COBRAR (EDITABLE)</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.2rem' }}>
+                    <span style={{ fontSize: '1.1rem', fontWeight: '900', color: surplusAmount > 0 ? '#2563eb' : '#059669' }}>$</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={100}
+                      value={hasCustomSurplus ? customSurplusAmount : String(calculatedSurplus)}
+                      onChange={e => setCustomSurplusAmount(e.target.value)}
+                      style={{
+                        width: '140px',
+                        padding: '0.3rem 0.5rem',
+                        borderRadius: '8px',
+                        border: hasCustomSurplus ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                        fontSize: '1.15rem',
+                        fontWeight: '900',
+                        color: surplusAmount > 0 ? '#2563eb' : '#059669',
+                        backgroundColor: '#fff',
+                      }}
+                    />
+                    {hasCustomSurplus && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomSurplusAmount('')}
+                        title="Restablecer al valor calculado"
+                        style={{
+                          padding: '0.25rem 0.45rem',
+                          borderRadius: '6px',
+                          border: '1px solid #cbd5e1',
+                          backgroundColor: '#f8fafc',
+                          color: '#475569',
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Calc
+                      </button>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '0.72rem', color: surplusAmount > 0 ? '#2563eb' : '#059669', display: 'block', marginTop: '0.15rem', fontWeight: '700' }}>
+                    {hasCustomSurplus
+                      ? `Valor manual (calculado: $${calculatedSurplus.toLocaleString('es-CO')})`
+                      : surplusAmount > 0
+                        ? 'Cobro adicional al cliente'
+                        : 'Sin excedente ($0 Mano a Mano)'}
                   </span>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   FileText,
   Send,
@@ -26,6 +26,9 @@ interface Props {
   stores: any[];
   supabase: any;
   onRefreshSales: () => void;
+  onLoadMoreSales?: () => void;
+  loadingMoreSales?: boolean;
+  hasMoreSales?: boolean;
   getSaleConcept: (sale: any) => string;
   getConceptInfo: (name: string) => any;
   salesConcepts: any[];
@@ -36,6 +39,9 @@ export default function AlegraStoreBillingModule({
   stores,
   supabase,
   onRefreshSales,
+  onLoadMoreSales,
+  loadingMoreSales = false,
+  hasMoreSales = true,
   getSaleConcept,
   getConceptInfo,
   salesConcepts
@@ -50,8 +56,27 @@ export default function AlegraStoreBillingModule({
   const [endDate, setEndDate] = useState('');
   const [conceptFilter, setConceptFilter] = useState('all');
 
-  // Selección múltiple
+  // Selección múltiple y paginación (15 por página)
+  const ITEMS_PER_PAGE = 15;
+  const [currentPage, setCurrentPage] = useState(0);
   const [selectedSaleIds, setSelectedSaleIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [activeStatusTab, searchTerm, storeFilter, startDate, endDate, conceptFilter]);
+
+  const ensureSaleItems = async (sale: any): Promise<any[]> => {
+    if (Array.isArray(sale.pos_sale_items) && sale.pos_sale_items.length > 0) {
+      return sale.pos_sale_items;
+    }
+    const { data } = await supabase
+      .from('pos_sale_items')
+      .select('id, cantidad, precio_unitario, subtotal, product_id, products(id, nombre_producto, codigo_referencia), colors(id, nombre_color), sizes(id, codigo_talla)')
+      .eq('sale_id', sale.id);
+    const items = data || [];
+    sale.pos_sale_items = items;
+    return items;
+  };
   const [processingAction, setProcessingAction] = useState(false);
   const [progressState, setProgressState] = useState<{
     current: number;
@@ -302,8 +327,9 @@ export default function AlegraStoreBillingModule({
         const obsEmailMatch = String(sale.observaciones || '').match(/\[CLIENT_EMAIL:\s*([^\]]+)\]/i);
         const clientEmail = (sale.client_email || (obsEmailMatch ? obsEmailMatch[1].trim() : '')).trim() || 'facturacion@febrainershop.com';
 
-        const itemsPayload = (sale.pos_sale_items && sale.pos_sale_items.length > 0)
-          ? sale.pos_sale_items.map((item: any) => ({
+        const loadedItems = await ensureSaleItems(sale);
+        const itemsPayload = loadedItems.length > 0
+          ? loadedItems.map((item: any) => ({
               id: 17,
               name: item.products?.nombre_producto || 'Prenda POS',
               description: `${item.products?.nombre_producto || 'Prenda'} - Talla ${item.sizes?.codigo_talla || ''}`.trim(),
@@ -490,8 +516,9 @@ export default function AlegraStoreBillingModule({
         const obsEmailMatch = String(sale.observaciones || '').match(/\[CLIENT_EMAIL:\s*([^\]]+)\]/i);
         const clientEmail = (sale.client_email || (obsEmailMatch ? obsEmailMatch[1].trim() : '')).trim() || 'facturacion@febrainershop.com';
 
-        const itemsPayload = (sale.pos_sale_items && sale.pos_sale_items.length > 0)
-          ? sale.pos_sale_items.map((item: any) => ({
+        const loadedItems = await ensureSaleItems(sale);
+        const itemsPayload = loadedItems.length > 0
+          ? loadedItems.map((item: any) => ({
               id: 17,
               name: item.products?.nombre_producto || 'Prenda POS',
               description: `${item.products?.nombre_producto || 'Prenda'} - Talla ${item.sizes?.codigo_talla || ''}`.trim(),
@@ -954,7 +981,10 @@ export default function AlegraStoreBillingModule({
                   </td>
                 </tr>
               ) : (
-                filteredSales.map((sale) => {
+                filteredSales.slice(
+                  Math.min(currentPage, Math.max(0, Math.ceil(filteredSales.length / ITEMS_PER_PAGE) - 1)) * ITEMS_PER_PAGE,
+                  (Math.min(currentPage, Math.max(0, Math.ceil(filteredSales.length / ITEMS_PER_PAGE) - 1)) + 1) * ITEMS_PER_PAGE
+                ).map((sale) => {
                   const itemsCount = sale.pos_sale_items?.length || 0;
                   const firstItem = sale.pos_sale_items?.[0];
 
@@ -1103,7 +1133,10 @@ export default function AlegraStoreBillingModule({
                           </div>
                           <button
                             type="button"
-                            onClick={() => setSelectedSaleForDetails(sale)}
+                            onClick={async () => {
+                              const items = await ensureSaleItems(sale);
+                              setSelectedSaleForDetails({ ...sale, pos_sale_items: items });
+                            }}
                             style={{
                               padding: '0.2rem 0.5rem',
                               borderRadius: '6px',
@@ -1119,7 +1152,7 @@ export default function AlegraStoreBillingModule({
                             }}
                           >
                             <Eye size={12} />
-                            Ver Prendas ({itemsCount})
+                            {itemsCount > 0 ? `Ver Prendas (${itemsCount})` : 'Ver Prendas'}
                           </button>
                           {sale.estado !== 'anulada' && (
                             <button
@@ -1244,6 +1277,90 @@ export default function AlegraStoreBillingModule({
             </tbody>
           </table>
         </div>
+
+        {/* Paginación de 15 en 15 */}
+        {filteredSales.length > ITEMS_PER_PAGE && (() => {
+          const totalPages = Math.ceil(filteredSales.length / ITEMS_PER_PAGE);
+          const safePage = Math.min(currentPage, totalPages - 1);
+          const startItem = safePage * ITEMS_PER_PAGE + 1;
+          const endItem = Math.min((safePage + 1) * ITEMS_PER_PAGE, filteredSales.length);
+          const startPageBtn = Math.max(0, Math.min(safePage - 2, totalPages - 5));
+          const pageButtonsCount = Math.min(5, totalPages);
+          return (
+            <div style={{
+              padding: '0.85rem 1.25rem',
+              borderTop: '1px solid #e2e8f0',
+              backgroundColor: '#f8fafc',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem'
+            }}>
+              <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: '600' }}>
+                Mostrando <strong style={{ color: '#0f172a' }}>{startItem} - {endItem}</strong> de <strong style={{ color: '#0f172a' }}>{filteredSales.length}</strong> ventas
+                {onLoadMoreSales && hasMoreSales && (
+                  <button
+                    type="button"
+                    disabled={loadingMoreSales}
+                    onClick={onLoadMoreSales}
+                    style={{
+                      marginLeft: '0.85rem',
+                      padding: '0.32rem 0.75rem',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      backgroundColor: 'white',
+                      color: '#74082a',
+                      fontSize: '0.74rem',
+                      fontWeight: '800',
+                      cursor: loadingMoreSales ? 'wait' : 'pointer'
+                    }}
+                  >
+                    {loadingMoreSales ? 'Cargando anteriores...' : '+ Cargar 200 ventas anteriores'}
+                  </button>
+                )}
+              </span>
+              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  disabled={safePage === 0}
+                  onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
+                  style={{ padding: '0.35rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: 'white', color: '#334155', fontSize: '0.76rem', fontWeight: '700', cursor: safePage === 0 ? 'not-allowed' : 'pointer', opacity: safePage === 0 ? 0.5 : 1 }}
+                >
+                  Anterior
+                </button>
+                {Array.from({ length: pageButtonsCount }).map((_, idx) => {
+                  const pNum = startPageBtn + idx;
+                  const active = pNum === safePage;
+                  return (
+                    <button
+                      key={pNum}
+                      type="button"
+                      onClick={() => setCurrentPage(pNum)}
+                      style={{
+                        width: '32px', height: '32px', borderRadius: '8px',
+                        border: active ? 'none' : '1px solid #cbd5e1',
+                        backgroundColor: active ? '#74082a' : 'white',
+                        color: active ? 'white' : '#334155',
+                        fontSize: '0.76rem', fontWeight: '800', cursor: 'pointer'
+                      }}
+                    >
+                      {pNum + 1}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages - 1}
+                  onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))}
+                  style={{ padding: '0.35rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: 'white', color: '#334155', fontSize: '0.76rem', fontWeight: '700', cursor: safePage >= totalPages - 1 ? 'not-allowed' : 'pointer', opacity: safePage >= totalPages - 1 ? 0.5 : 1 }}
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* MODAL EDITAR CLIENTE TITULAR PARA FACTURACIÓN DIAN */}

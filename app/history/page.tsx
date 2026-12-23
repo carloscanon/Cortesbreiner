@@ -2,10 +2,13 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
+import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
 import {
   History,
   Truck,
   ShoppingBag,
+  AlertTriangle,
+  ShieldCheck,
   Search,
   Download,
   RefreshCw,
@@ -36,7 +39,8 @@ async function fetchAllPages(queryBuilder: any, maxRecords = 50000) {
 }
 
 export default function HistoryModulePage() {
-  const [activeTab, setActiveTab] = useState<'transfers' | 'sales' | 'rejections'>('transfers');
+  const breiner2 = useBrainer2();
+  const [activeTab, setActiveTab] = useState<'transfers' | 'sales' | 'rejections' | 'quality'>('transfers');
   const [loading, setLoading] = useState(true);
 
   // Catalogs
@@ -47,6 +51,7 @@ export default function HistoryModulePage() {
   const [transfers, setTransfers] = useState<any[]>([]);
   const [sales, setSales] = useState<any[]>([]);
   const [rejectedHistory, setRejectedHistory] = useState<any[]>([]);
+  const [qualityHistory, setQualityHistory] = useState<any[]>([]);
 
   // Filters: Transfers
   const [txSearch, setTxSearch] = useState('');
@@ -59,6 +64,9 @@ export default function HistoryModulePage() {
 
   // Filters: Sales
   const [saleSearch, setSaleSearch] = useState('');
+  const [qualitySearch, setQualitySearch] = useState('');
+  const [rejSearch, setRejSearch] = useState('');
+  const [rejStatusFilter, setRejStatusFilter] = useState('all');
   const [saleStoreId, setSaleStoreId] = useState('all');
   const [saleStartDate, setSaleStartDate] = useState('');
   const [saleEndDate, setSaleEndDate] = useState('');
@@ -127,6 +135,14 @@ export default function HistoryModulePage() {
       setStores(stRes.data || []);
       setTransfers(txData || []);
       setSales(salesData || []);
+
+      const { data: qHist } = await supabase
+        .from('quality_inspections')
+        .select('id, status, notes, items_inspected, items_approved, items_rejected, operator_name, updated_at, created_at, sewing_orders(confeccion_code, orders(client_name), workshops(nombre_taller))')
+        .or('status.eq.Inhabilitado,notes.ilike.%[INHABILITADO]%')
+        .order('updated_at', { ascending: false })
+        .limit(300);
+      setQualityHistory(qHist || []);
     } catch (err: any) {
       console.error('Error loading history:', err);
       alert('Error cargando históricos: ' + err.message);
@@ -331,34 +347,50 @@ export default function HistoryModulePage() {
   return (
     <div style={{ padding: '1.5rem 2rem', maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* HEADER */}
+      {!breiner2 && (
       <div style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-        padding: '1.5rem 2rem',
-        borderRadius: '20px',
+        padding: '1.35rem 1.75rem',
+        borderRadius: '18px',
+        position: 'relative',
+        overflow: 'hidden',
+        backgroundColor: '#3a041d',
         color: 'white',
+        boxShadow: '0 10px 28px rgba(72, 4, 34, 0.28)',
+        border: '1px solid rgba(255,255,255,0.16)',
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
         gap: '1rem'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: 'linear-gradient(90deg, rgba(48,4,26,0.76) 0%, rgba(157,23,77,0.12) 55%, rgba(48,4,26,0.45) 100%), url(/images/textile-fashion-bg.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          filter: 'brightness(1.42) contrast(1.18) saturate(1.3)',
+          pointerEvents: 'none',
+          zIndex: 0
+        }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', position: 'relative', zIndex: 1 }}>
           <div style={{
-            width: '50px',
-            height: '50px',
+            width: '54px',
+            height: '54px',
             borderRadius: '14px',
-            backgroundColor: 'rgba(255,255,255,0.1)',
+            background: 'linear-gradient(135deg, #f43f5e 0%, #db2777 50%, #be185d 100%)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#38bdf8'
+            color: 'white',
+            boxShadow: '0 6px 16px rgba(219, 39, 119, 0.4)'
           }}>
-            <History size={26} />
+            <History size={28} />
           </div>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: '900' }}>Módulo de Históricos</h1>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-              Consulta histórica de traslados inter-bodega y discriminación de ventas importantes por sucursal.
+            <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: '900', color: 'white' }}>Módulo de Históricos</h1>
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'rgba(255,255,255,0.8)' }}>
+              Consulta histórica de traslados inter-bodega, ventas importantes, rechazos y calidad.
             </p>
           </div>
         </div>
@@ -367,14 +399,16 @@ export default function HistoryModulePage() {
           onClick={loadAllHistory}
           disabled={loading}
           style={{
+            position: 'relative',
+            zIndex: 1,
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
             padding: '0.65rem 1.2rem',
-            borderRadius: '12px',
+            borderRadius: '10px',
             border: 'none',
-            backgroundColor: '#3b82f6',
-            color: 'white',
+            backgroundColor: 'white',
+            color: '#0f172a',
             fontWeight: '800',
             cursor: loading ? 'not-allowed' : 'pointer'
           }}
@@ -382,6 +416,82 @@ export default function HistoryModulePage() {
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           {loading ? 'Cargando...' : 'Actualizar Datos'}
         </button>
+      </div>
+      )}
+
+      {breiner2 && (
+        <BrainerHeroBanner
+          title="Módulo de Históricos"
+          subtitle="Consulta histórica de traslados inter-bodega, ventas importantes, rechazos y calidad"
+          icon={<History size={28} />}
+          actions={
+            <button
+              onClick={loadAllHistory}
+              disabled={loading}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.55rem 1.1rem',
+                borderRadius: '10px',
+                border: '1px solid rgba(255,255,255,0.3)',
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                color: 'white',
+                fontWeight: '700',
+                fontSize: '0.8rem',
+                cursor: loading ? 'not-allowed' : 'pointer'
+              }}
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+              {loading ? 'Cargando...' : 'Actualizar Datos'}
+            </button>
+          }
+        />
+      )}
+
+      {/* TABLERO SUCINTO KPI */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1rem' }}>
+        {[
+          { label: 'Traslados Históricos', value: transfers.length, color: '#059669', bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)', icon: Truck, tab: 'transfers' as const },
+          { label: 'Ventas Importantes', value: sales.length, color: '#80082E', bg: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)', icon: ShoppingBag, tab: 'sales' as const },
+          { label: 'Rechazos Registrados', value: rejectedHistory.length, color: '#d97706', bg: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)', icon: AlertTriangle, tab: 'rejections' as const },
+          { label: 'Calidad Archivada', value: qualityHistory.length, color: '#2563eb', bg: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)', icon: ShieldCheck, tab: 'quality' as const }
+        ].map((k, i) => (
+          <div
+            key={i}
+            onClick={() => setActiveTab(k.tab)}
+            style={{
+              padding: '1.25rem 1.4rem',
+              borderRadius: '16px',
+              background: k.bg,
+              border: `2px solid ${k.color}45`,
+              boxShadow: `0 6px 18px -6px ${k.color}30`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1rem',
+              cursor: 'pointer'
+            }}
+          >
+            <div style={{
+              width: '50px',
+              height: '50px',
+              borderRadius: '14px',
+              backgroundColor: k.color,
+              color: 'white',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              boxShadow: `0 6px 14px ${k.color}40`
+            }}>
+              <k.icon size={24} />
+            </div>
+            <div>
+              <div style={{ fontSize: '0.7rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k.label}</div>
+              <div style={{ fontSize: '1.9rem', fontWeight: '950', color: k.color, lineHeight: 1.1 }}>{k.value}</div>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* TABS */}
@@ -454,7 +564,139 @@ export default function HistoryModulePage() {
         >
           ⚠️ Rechazos Liquidados ({rejectedHistory.length})
         </button>
+
+        <button
+          onClick={async () => {
+            setActiveTab('quality');
+            const { data } = await supabase
+              .from('quality_inspections')
+              .select('id, status, notes, items_inspected, items_approved, items_rejected, operator_name, updated_at, created_at, sewing_orders(confeccion_code, orders(client_name), workshops(nombre_taller))')
+              .or('status.eq.Inhabilitado,notes.ilike.%[INHABILITADO]%')
+              .order('updated_at', { ascending: false })
+              .limit(300);
+            setQualityHistory(data || []);
+          }}
+          style={{
+            padding: '0.75rem 1.25rem',
+            borderRadius: '12px',
+            border: '1.5px solid',
+            borderColor: activeTab === 'quality' ? '#475569' : '#e2e8f0',
+            backgroundColor: activeTab === 'quality' ? '#475569' : 'white',
+            color: activeTab === 'quality' ? 'white' : '#334155',
+            fontWeight: '800',
+            fontSize: '0.9rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem'
+          }}
+        >
+          📦 Calidad ({qualityHistory.length})
+        </button>
       </div>
+
+      {/* TAB 4: HISTÓRICO DE CALIDAD */}
+      {activeTab === 'quality' && (
+        <div className="card" style={{ padding: '1.25rem', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '900', color: '#0f172a' }}>Órdenes de Calidad en Históricos</h3>
+              <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#64748b' }}>Órdenes marcadas desde el módulo de Calidad para ocultarlas de la vista activa.</p>
+            </div>
+            <div style={{ position: 'relative', minWidth: '280px', flex: '0 1 360px' }}>
+              <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+              <input
+                type="text"
+                value={qualitySearch}
+                onChange={e => setQualitySearch(e.target.value)}
+                placeholder="Buscar orden, cliente o taller..."
+                style={{ width: '100%', padding: '0.55rem 0.75rem 0.55rem 2.25rem', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '0.82rem' }}
+              />
+            </div>
+          </div>
+          {qualityHistory.length === 0 ? (
+            <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b', fontSize: '0.9rem' }}>
+              No hay órdenes de calidad marcadas en históricos.
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase' }}>
+                    <th style={{ padding: '0.75rem' }}>Orden / Confección</th>
+                    <th style={{ padding: '0.75rem' }}>Cliente</th>
+                    <th style={{ padding: '0.75rem' }}>Taller</th>
+                    <th style={{ padding: '0.75rem' }}>Aprobadas / Rech.</th>
+                    <th style={{ padding: '0.75rem' }}>Fecha</th>
+                    <th style={{ padding: '0.75rem', textAlign: 'right' }}>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {qualityHistory.filter((q: any) => {
+                    const term = qualitySearch.trim().toLowerCase();
+                    if (!term) return true;
+                    return [
+                      q.sewing_orders?.confeccion_code,
+                      q.sewing_orders?.orders?.client_name,
+                      q.sewing_orders?.workshops?.nombre_taller,
+                      q.id
+                    ].some(v => String(v || '').toLowerCase().includes(term));
+                  }).map((q: any) => (
+                    <tr key={q.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '0.75rem', fontWeight: '800', color: '#80082E' }}>
+                        {q.sewing_orders?.confeccion_code || q.id.slice(0, 8)}
+                      </td>
+                      <td style={{ padding: '0.75rem', fontWeight: '600' }}>
+                        {q.sewing_orders?.orders?.client_name || '—'}
+                      </td>
+                      <td style={{ padding: '0.75rem', color: '#475569' }}>
+                        {q.sewing_orders?.workshops?.nombre_taller || '—'}
+                      </td>
+                      <td style={{ padding: '0.75rem' }}>
+                        <span style={{ color: '#059669', fontWeight: '800' }}>{q.items_approved || 0}</span>
+                        {' / '}
+                        <span style={{ color: '#dc2626', fontWeight: '800' }}>{q.items_rejected || 0}</span>
+                      </td>
+                      <td style={{ padding: '0.75rem', color: '#64748b', fontSize: '0.8rem' }}>
+                        {q.updated_at ? new Date(q.updated_at).toLocaleDateString('es-CO') : '—'}
+                      </td>
+                      <td style={{ padding: '0.75rem', textAlign: 'right' }}>
+                        <button
+                          onClick={async () => {
+                            const { error } = await supabase
+                              .from('quality_inspections')
+                              .update({
+                                status: 'Pendiente',
+                                notes: (q.notes || '').replace('[INHABILITADO] ', ''),
+                                updated_at: new Date().toISOString()
+                              })
+                              .eq('id', q.id);
+                            if (!error) {
+                              setQualityHistory(prev => prev.filter(item => item.id !== q.id));
+                            }
+                          }}
+                          style={{
+                            padding: '0.35rem 0.75rem',
+                            fontSize: '0.75rem',
+                            fontWeight: '800',
+                            backgroundColor: '#0284c7',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '8px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          ↩️ Restaurar a Calidad
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB 1: HISTÓRICO DE TRASLADOS */}
       {activeTab === 'transfers' && (
@@ -606,9 +848,32 @@ export default function HistoryModulePage() {
       {/* TAB 2: DISCRIMINACIÓN DE VENTAS IMPORTANTES */}
       {activeTab === 'rejections' && (
         <div className="card" style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: 'white' }}>
-          <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', fontWeight: '900', color: '#0f172a' }}>
-            Histórico de Productos Rechazados y Liquidados
-          </h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '900', color: '#0f172a' }}>
+              Histórico de Productos Rechazados y Liquidados
+            </h3>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ position: 'relative', minWidth: '240px' }}>
+                <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <input
+                  type="text"
+                  value={rejSearch}
+                  onChange={e => setRejSearch(e.target.value)}
+                  placeholder="Buscar código, referencia, color..."
+                  style={{ width: '100%', padding: '0.5rem 0.75rem 0.5rem 2.25rem', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                />
+              </div>
+              <select
+                value={rejStatusFilter}
+                onChange={e => setRejStatusFilter(e.target.value)}
+                style={{ padding: '0.5rem 0.75rem', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '0.8rem', backgroundColor: 'white' }}
+              >
+                <option value="all">Todos los estados</option>
+                <option value="Rechazada">Rechazada</option>
+                <option value="Liquidado">Liquidado a Taller</option>
+              </select>
+            </div>
+          </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
               <thead>
@@ -622,9 +887,19 @@ export default function HistoryModulePage() {
                 </tr>
               </thead>
               <tbody>
-                {rejectedHistory.length === 0 ? (
+                {rejectedHistory.filter((g: any) => {
+                  const q = rejSearch.trim().toLowerCase();
+                  const matchQ = !q || [g.barcode, g.reference_name, g.color_name, g.notes].some(v => String(v || '').toLowerCase().includes(q));
+                  const matchStatus = rejStatusFilter === 'all' || (rejStatusFilter === 'Liquidado' ? String(g.notes || '').toLowerCase().includes('liquidado') : g.status === rejStatusFilter);
+                  return matchQ && matchStatus;
+                }).length === 0 ? (
                   <tr><td colSpan={6} style={{ padding: '1rem', textAlign: 'center', color: '#64748b' }}>Sin registros de rechazos liquidados.</td></tr>
-                ) : rejectedHistory.map((g: any) => (
+                ) : rejectedHistory.filter((g: any) => {
+                  const q = rejSearch.trim().toLowerCase();
+                  const matchQ = !q || [g.barcode, g.reference_name, g.color_name, g.notes].some(v => String(v || '').toLowerCase().includes(q));
+                  const matchStatus = rejStatusFilter === 'all' || (rejStatusFilter === 'Liquidado' ? String(g.notes || '').toLowerCase().includes('liquidado') : g.status === rejStatusFilter);
+                  return matchQ && matchStatus;
+                }).map((g: any) => (
                   <tr key={g.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '0.6rem', fontFamily: 'monospace', fontWeight: '700' }}>{g.barcode}</td>
                     <td style={{ padding: '0.6rem' }}>{g.reference_name}</td>

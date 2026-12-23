@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Search, Bell, Mail, User, Loader2, Store, Settings, Factory, Menu } from 'lucide-react';
+import { Search, Bell, Mail, User, Loader2, Store, Settings, Factory, Menu, Headset } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -314,6 +314,29 @@ export default function Navbar() {
               {unreadChatCount}
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={() => { window.location.href = '/service-desk'; }}
+          title="Mesa de Servicio y Soporte"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            padding: '0.38rem 0.78rem',
+            borderRadius: '999px',
+            border: '1px solid rgba(255,255,255,0.28)',
+            background: 'linear-gradient(135deg, #80082E 0%, #B70B50 100%)',
+            color: 'white',
+            fontSize: '0.74rem',
+            fontWeight: '800',
+            cursor: 'pointer',
+            boxShadow: '0 4px 12px rgba(183, 11, 80, 0.32)',
+            letterSpacing: '0.02em'
+          }}
+        >
+          <Headset size={14} />
+          <span>Soporte</span>
         </button>
         
         {/* Icono de Ajustes / Configuración: Exclusivo para Administrador / Superadministrador */}
