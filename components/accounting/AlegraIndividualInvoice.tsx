@@ -52,6 +52,7 @@ export default function AlegraIndividualInvoice() {
   const today = new Date().toISOString().split('T')[0];
 
   const [clientName, setClientName] = useState('CONSUMIDOR FINAL');
+  const [clientDocType, setClientDocType] = useState<'CC' | 'NIT' | 'CE' | 'TI' | 'PP'>('CC');
   const [clientNit, setClientNit] = useState('222222222222');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -147,6 +148,7 @@ export default function AlegraIndividualInvoice() {
         invoice: {
           client: {
             name: clientName.trim() || 'CONSUMIDOR FINAL',
+            identificationType: clientDocType,
             identification: clientNit.trim() || '222222222222',
             email: clientEmail.trim() || undefined,
             phone: clientPhone.trim() || undefined,
@@ -268,6 +270,20 @@ export default function AlegraIndividualInvoice() {
                 placeholder="Ej: Juan Pérez o Empresa SAS"
                 required
               />
+            </div>
+            <div>
+              <label style={labelStyle}>Tipo de Documento *</label>
+              <select
+                style={inputStyle}
+                value={clientDocType}
+                onChange={(e) => setClientDocType(e.target.value as 'CC' | 'NIT' | 'CE' | 'TI' | 'PP')}
+              >
+                <option value="CC">CC — Cédula de Ciudadanía</option>
+                <option value="NIT">NIT — Número de Identificación Tributaria</option>
+                <option value="CE">CE — Cédula de Extranjería</option>
+                <option value="TI">TI — Tarjeta de Identidad</option>
+                <option value="PP">PP — Pasaporte</option>
+              </select>
             </div>
             <div>
               <label style={labelStyle}>NIT / Cédula *</label>

@@ -93,6 +93,7 @@ export default function AlegraStoreBillingModule({
   // Modal editar cliente titular para DIAN
   const [editingClientSale, setEditingClientSale] = useState<any | null>(null);
   const [editClientName, setEditClientName] = useState('');
+  const [editClientDocType, setEditClientDocType] = useState<'CC' | 'NIT' | 'CE' | 'TI' | 'PP'>('CC');
   const [editClientDoc, setEditClientDoc] = useState('');
   const [editClientEmail, setEditClientEmail] = useState('');
   const [savingClient, setSavingClient] = useState(false);
@@ -110,12 +111,18 @@ export default function AlegraStoreBillingModule({
       const trimmedDoc = editClientDoc.trim() || '222222222222';
       const trimmedEmail = editClientEmail.trim() || null;
 
-      // Actualizar observaciones conservando notas existentes y agregando o reemplazando [CLIENT_EMAIL: ...]
+      // Actualizar observaciones conservando notas existentes y agregando o reemplazando [CLIENT_EMAIL: ...] y [CLIENT_DOC_TYPE: ...]
       let currentObs = (editingClientSale.observaciones || '').trim();
-      currentObs = currentObs.replace(/\|\s*\[CLIENT_EMAIL:[^\]]+\]/gi, '').replace(/\[CLIENT_EMAIL:[^\]]+\]/gi, '').trim();
+      currentObs = currentObs
+        .replace(/\|\s*\[CLIENT_EMAIL:[^\]]+\]/gi, '')
+        .replace(/\[CLIENT_EMAIL:[^\]]+\]/gi, '')
+        .replace(/\|\s*\[CLIENT_DOC_TYPE:[^\]]+\]/gi, '')
+        .replace(/\[CLIENT_DOC_TYPE:[^\]]+\]/gi, '')
+        .trim();
       if (trimmedEmail) {
         currentObs = currentObs ? `${currentObs} | [CLIENT_EMAIL: ${trimmedEmail}]` : `[CLIENT_EMAIL: ${trimmedEmail}]`;
       }
+      currentObs = currentObs ? `${currentObs} | [CLIENT_DOC_TYPE: ${editClientDocType}]` : `[CLIENT_DOC_TYPE: ${editClientDocType}]`;
 
       // Actualizar pos_sales (únicamente columnas que existen en la tabla: client_name, client_document, observaciones)
       const { error } = await supabase
@@ -135,6 +142,7 @@ export default function AlegraStoreBillingModule({
           await supabase.from('siigo_customers').upsert({
             identification: trimmedDoc,
             name: trimmedName,
+            tipo_documento: editClientDocType === 'NIT' ? 'NIT' : editClientDocType,
             email: trimmedEmail || undefined
           }, { onConflict: 'identification' });
         } catch (eCust) {
@@ -1401,6 +1409,23 @@ export default function AlegraStoreBillingModule({
             </div>
 
             <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div>
+                <label style={{ fontSize: '0.72rem', fontWeight: '800', color: '#334155', display: 'block', marginBottom: '0.3rem' }}>
+                  Tipo de Documento:
+                </label>
+                <select
+                  value={editClientDocType}
+                  onChange={(e) => setEditClientDocType(e.target.value as 'CC' | 'NIT' | 'CE' | 'TI' | 'PP')}
+                  style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: '750', backgroundColor: '#ffffff' }}
+                >
+                  <option value="CC">CC — Cédula de Ciudadanía</option>
+                  <option value="NIT">NIT — Número de Identificación Tributaria</option>
+                  <option value="CE">CE — Cédula de Extranjería</option>
+                  <option value="TI">TI — Tarjeta de Identidad</option>
+                  <option value="PP">PP — Pasaporte</option>
+                </select>
+              </div>
+
               <div>
                 <label style={{ fontSize: '0.72rem', fontWeight: '800', color: '#334155', display: 'block', marginBottom: '0.3rem' }}>
                   Cédula / Documento / NIT:

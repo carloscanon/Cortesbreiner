@@ -5847,7 +5847,7 @@ export default function POSPage() {
                     </h4>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                       <input placeholder="Nombre / Razón Social" value={newCustName} onChange={e => setNewCustName(e.target.value)} style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }} />
-                      <input placeholder="Documento / NIT" value={newCustDoc} disabled={!!editingCustomerId} onChange={e => setNewCustDoc(e.target.value)} style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem', backgroundColor: editingCustomerId ? '#f1f5f9' : 'white' }} />
+                      <input placeholder="Documento / NIT" value={newCustDoc} onChange={e => setNewCustDoc(e.target.value)} style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem', backgroundColor: editingCustomerId ? '#f1f5f9' : 'white' }} />
                       
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                         <span style={{ fontSize: '0.625rem', color: '#64748b', fontWeight: '700' }}>Tipo de Identificación</span>
@@ -5931,10 +5931,9 @@ export default function POSPage() {
                             avatar_url: newCustAvatarUrl,
                             price_list_id: newCustPriceListId || null
                           };
-                          if (editingCustomerId) {
-                            payload.id = editingCustomerId;
-                          }
-                          const { error } = await supabase.from('siigo_customers').upsert(payload, { onConflict: 'identification' });
+                          const { error } = editingCustomerId
+                            ? await supabase.from('siigo_customers').update(payload).eq('id', editingCustomerId)
+                            : await supabase.from('siigo_customers').insert(payload);
                           if (error) throw error;
                           
                           setNewCustName(''); setNewCustDoc(''); setNewCustEmail(''); setNewCustPhone('');
@@ -10084,7 +10083,7 @@ export default function POSPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <input placeholder="Nombre / Razón Social" value={newCustName} onChange={e => setNewCustName(e.target.value)} style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }} />
-                  <input placeholder="Documento / NIT" value={newCustDoc} disabled={!!editingCustomerId} onChange={e => setNewCustDoc(e.target.value)} style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem', backgroundColor: editingCustomerId ? '#f1f5f9' : 'white' }} />
+                  <input placeholder="Documento / NIT" value={newCustDoc} onChange={e => setNewCustDoc(e.target.value)} style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem', backgroundColor: editingCustomerId ? '#f1f5f9' : 'white' }} />
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                     <span style={{ fontSize: '0.625rem', color: '#64748b', fontWeight: '700' }}>Tipo de Identificación</span>
@@ -10137,8 +10136,9 @@ export default function POSPage() {
                         avatar_url: newCustAvatarUrl,
                         price_list_id: newCustPriceListId || null
                       };
-                      if (editingCustomerId) payload.id = editingCustomerId;
-                      const { data, error } = await supabase.from('siigo_customers').upsert(payload, { onConflict: 'identification' }).select().single();
+                      const { data, error } = editingCustomerId
+                        ? await supabase.from('siigo_customers').update(payload).eq('id', editingCustomerId).select().single()
+                        : await supabase.from('siigo_customers').insert(payload).select().single();
                       if (error) throw error;
                       
                       fetchCrmCustomers();
