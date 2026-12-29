@@ -33,12 +33,25 @@ async function resolveAlegraContact(clientInput: any): Promise<number | string> 
       return 1; // Contacto oficial Consumidor Final (222222222222) en Alegra
     }
 
+    const explicitDocType = clientInput.identificationType ? String(clientInput.identificationType).trim().toUpperCase() : '';
+
     // 1. Search existing contact by identification
     if (identification) {
       try {
         const searchRes = await AlegraClient.request('GET', `/contacts?identification=${encodeURIComponent(identification)}`);
         if (searchRes.ok && Array.isArray(searchRes.data) && searchRes.data.length > 0) {
-          return Number(searchRes.data[0].id);
+          const existing = searchRes.data[0];
+          if (explicitDocType && existing.identificationObject?.type !== explicitDocType) {
+            const isNitType = explicitDocType === 'NIT';
+            await AlegraClient.request('PUT', `/contacts/${existing.id}`, {
+              name: fullName,
+              identification: identification,
+              identificationObject: { type: explicitDocType, number: identification },
+              kindOfPerson: isNitType ? 'LEGAL_ENTITY' : 'PERSON_ENTITY',
+              regime: isNitType ? 'COMMON_REGIME' : 'SIMPLIFIED_REGIME',
+            }).catch(() => {});
+          }
+          return Number(existing.id);
         }
       } catch (eSearch) {
         console.warn('Error searching contact by identification:', eSearch);
@@ -63,8 +76,8 @@ async function resolveAlegraContact(clientInput: any): Promise<number | string> 
     const firstName = nameParts[0] || 'CLIENTE';
     const lastName = nameParts.slice(1).join(' ') || 'GENERAL';
 
-    const isNit = identification.length >= 9 && identification.includes('-');
-    const docType = isNit ? 'NIT' : 'CC';
+    const isNit = explicitDocType ? explicitDocType === 'NIT' : (identification.length >= 9 && identification.includes('-'));
+    const docType = explicitDocType || (isNit ? 'NIT' : 'CC');
     const cleanDocNumber = identification || '222222222222';
 
     const newContactPayload: any = {

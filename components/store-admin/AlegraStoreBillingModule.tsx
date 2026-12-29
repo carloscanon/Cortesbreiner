@@ -97,6 +97,43 @@ export default function AlegraStoreBillingModule({
   const [editClientDoc, setEditClientDoc] = useState('');
   const [editClientEmail, setEditClientEmail] = useState('');
   const [savingClient, setSavingClient] = useState(false);
+  const [customerDocTypes, setCustomerDocTypes] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const docs = Array.from(new Set(salesList.map((s: any) => String(s.client_document || '').trim()).filter(Boolean)));
+    if (docs.length === 0) return;
+    supabase
+      .from('siigo_customers')
+      .select('identification, tipo_documento')
+      .in('identification', docs)
+      .then(({ data }: any) => {
+        if (!data) return;
+        const map: Record<string, string> = {};
+        for (const c of data) {
+          if (c.identification && c.tipo_documento) {
+            map[String(c.identification).trim()] = String(c.tipo_documento).trim();
+          }
+        }
+        setCustomerDocTypes(map);
+      });
+  }, [salesList]);
+
+  const normalizeDocType = (raw?: string): 'CC' | 'NIT' | 'CE' | 'TI' | 'PP' => {
+    const v = String(raw || '').trim().toUpperCase();
+    if (v === 'NIT') return 'NIT';
+    if (v === 'CE') return 'CE';
+    if (v === 'TI') return 'TI';
+    if (v === 'PP') return 'PP';
+    return 'CC';
+  };
+
+  const resolveSaleDocType = (sale: any): 'CC' | 'NIT' | 'CE' | 'TI' | 'PP' => {
+    const obsMatch = String(sale?.observaciones || '').match(/\[CLIENT_DOC_TYPE:\s*([^\]]+)\]/i);
+    if (obsMatch) return normalizeDocType(obsMatch[1]);
+    const doc = String(sale?.client_document || '').trim();
+    if (doc && customerDocTypes[doc]) return normalizeDocType(customerDocTypes[doc]);
+    return 'CC';
+  };
 
   // Modal Nota Crédito
   const [selectedSaleForCN, setSelectedSaleForCN] = useState<any | null>(null);
@@ -142,9 +179,10 @@ export default function AlegraStoreBillingModule({
           await supabase.from('siigo_customers').upsert({
             identification: trimmedDoc,
             name: trimmedName,
-            tipo_documento: editClientDocType === 'NIT' ? 'NIT' : editClientDocType,
+            tipo_documento: editClientDocType,
             email: trimmedEmail || undefined
           }, { onConflict: 'identification' });
+          setCustomerDocTypes(prev => ({ ...prev, [trimmedDoc]: editClientDocType }));
         } catch (eCust) {
           console.warn('Customer upsert sync notice:', eCust);
         }
@@ -429,6 +467,7 @@ export default function AlegraStoreBillingModule({
           dueDate: invoiceDate,
           client: {
             name: clientName,
+            identificationType: resolveSaleDocType(sale),
             identification: clientDoc,
             email: clientEmail
           },
@@ -1023,7 +1062,9 @@ export default function AlegraStoreBillingModule({
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                           <div>
                             <span style={{ display: 'block', fontWeight: '850', color: '#0f172a' }}>{sale.client_name || 'Cliente Mostrador'}</span>
-                            <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b' }}>C.C. {sale.client_document || '2222222222'}</span>
+                            <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b' }}>
+                              {resolveSaleDocType(sale) === 'CC' ? 'C.C.' : resolveSaleDocType(sale)} {sale.client_document || '2222222222'}
+                            </span>
                           </div>
                           <button
                             type="button"
@@ -1033,6 +1074,7 @@ export default function AlegraStoreBillingModule({
                               const currentEmail = sale.client_email || (obsEmail ? obsEmail[1].trim() : '');
                               setEditingClientSale(sale);
                               setEditClientName(sale.client_name || '');
+                              setEditClientDocType(resolveSaleDocType(sale));
                               setEditClientDoc(sale.client_document || '');
                               setEditClientEmail(currentEmail);
                             }}
