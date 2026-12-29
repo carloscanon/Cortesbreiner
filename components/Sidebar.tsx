@@ -54,6 +54,7 @@ const allMenuItems = [
   { icon: AlertTriangle, label: 'Bodega de Rechazos', href: '/inventory/rejections', module: 'quality' },
   { icon: CreditCard, label: 'Pagos Talleres', href: '/payments', module: 'payments' },
   { icon: DollarSign, label: 'Módulo Financiero', href: '/financial', module: 'financial' },
+  { icon: Calculator, label: 'Contabilidad Colombia', href: '/accounting', module: 'accounting' },
   { icon: ShoppingBag, label: 'Brainer Shop', href: '/shop', module: 'shop' },
   { icon: History, label: 'Históricos', href: '/history', module: 'inventory' },
 ];
@@ -319,7 +320,7 @@ export default function Sidebar() {
                 { icon: Home, label: 'Inicio', href: '/', module: 'dashboard', hasChevron: false },
                 { icon: BarChart3, label: 'Informes Gerenciales', href: '/analytics/monthly-sales', module: 'dashboard', hasChevron: false },
                 { icon: Palette, label: 'Diseño y Desarrollo', href: '/orders/design', module: 'orders', hasChevron: true },
-              ].filter(it => isSuperAdmin || allowedModules.includes(it.module) || allowedModules.length === 0).map(item => {
+              ].filter(it => isSuperAdmin || allowedModules.includes(it.module)).map(item => {
                 const active = pathname === item.href;
                 return (
                   <Link
@@ -350,11 +351,13 @@ export default function Sidebar() {
                 const prodSubs = [
                   { label: 'Órdenes de Producción', href: '/orders', module: 'orders' },
                   { label: 'Planeación', href: '/cutting', module: 'cutting' },
+                  { label: 'Proceso de Corte', href: '/corte', module: 'cutting' },
                   { label: 'Corte y Confección', href: '/sewing', module: 'sewing' },
                   { label: 'Talleres y Satélites', href: '/tracking', module: 'tracking' },
                   { label: 'Control de Calidad', href: '/quality', module: 'quality' },
+                  { label: 'Bodega de Rechazos', href: '/inventory/rejections', module: 'quality' },
                   { label: 'Textile Intelligence', href: '/textile-intelligence', module: 'orders' },
-                ].filter(it => isSuperAdmin || allowedModules.includes(it.module) || allowedModules.length === 0);
+                ].filter(it => isSuperAdmin || allowedModules.includes(it.module));
 
                 if (prodSubs.length === 0) return null;
                 const anyProdActive = prodSubs.some(s => pathname === s.href);
@@ -423,13 +426,18 @@ export default function Sidebar() {
                 { icon: Store, label: 'POS y Retail', href: '/pos', module: 'pos' },
                 { icon: Layers, label: 'E-Commerce (Shopify)', href: '/shop', module: 'shop' },
                 { icon: DollarSign, label: 'Financiero', href: '/financial', module: 'financial' },
+                { icon: Calculator, label: 'Contabilidad Colombia', href: '/accounting', module: 'accounting' },
+                { icon: Calculator, label: 'Costos', href: '/costs', module: 'costs' },
                 { icon: History, label: 'Archivo', href: '/history', module: 'inventory' },
                 { icon: Users, label: 'Administración', href: '/payments', module: 'payments' },
+                { icon: Activity, label: 'Atención y Casos', href: '/service-desk', module: 'quality' },
                 { icon: Settings, label: 'Configuración', href: '/settings', module: 'settings' },
+                { icon: ShieldCheck, label: 'Super Admin', href: '/super-admin', module: 'super_admin' },
+                { icon: HelpCircle, label: 'Ayuda', href: '/help', module: 'help' },
               ].filter(it => {
                 if (isTaller || isStrictPOS || isShopUser) return false;
                 if (isSuperAdmin) return true;
-                return allowedModules.length === 0 || allowedModules.includes(it.module);
+                return allowedModules.includes(it.module);
               }).map(item => {
                 const active = pathname === item.href;
                 return (
@@ -609,45 +617,6 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      <div className="card" style={{ 
-        marginTop: '2rem', 
-        padding: '1.25rem', 
-        backgroundColor: 'var(--primary)', 
-        color: 'white', 
-        border: 'none',
-        position: 'relative',
-        overflow: 'hidden',
-        minHeight: '160px',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'flex-end'
-      }}>
-        {mobileAppImg && (
-          <div style={{ 
-            position: 'absolute', 
-            top: 0, 
-            left: 0, 
-            right: 0, 
-            bottom: 0, 
-            opacity: 0.3,
-            zIndex: 0
-          }}>
-            <img src={mobileAppImg} alt="App" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          </div>
-        )}
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <p style={{ fontSize: '0.875rem', fontWeight: '700', marginBottom: '0.25rem' }}>App Móvil</p>
-          <p style={{ fontSize: '0.75rem', opacity: 0.9, marginBottom: '1rem', lineHeight: '1.4' }}>Gestiona tu producción desde cualquier lugar.</p>
-          <button className="btn" style={{ 
-            width: '100%', 
-            backgroundColor: 'white', 
-            color: 'var(--primary)', 
-            fontSize: '0.75rem',
-            fontWeight: '700',
-            border: 'none'
-          }}>Descargar Ahora</button>
-        </div>
-      </div>
       <div className="card" style={{ 
         marginTop: '2rem', 
         padding: '1.25rem', 

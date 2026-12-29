@@ -3834,8 +3834,42 @@ export default function POSPage() {
         paymentsToInsert.push({ metodo_pago: paymentMethod, monto: total });
       }
 
+      let activeSessionId = currentSession?.id || null;
+      if (isOnline && activeSessionId) {
+        const { data: sessionCheck } = await supabase
+          .from('pos_cash_sessions')
+          .select('id, estado, register_id')
+          .eq('id', activeSessionId)
+          .maybeSingle();
+
+        if (sessionCheck && sessionCheck.estado !== 'abierta') {
+          const targetRegisterId = selectedRegister?.id || sessionCheck.register_id;
+          const { data: openSession } = targetRegisterId
+            ? await supabase
+                .from('pos_cash_sessions')
+                .select('*')
+                .eq('register_id', targetRegisterId)
+                .eq('estado', 'abierta')
+                .order('fecha_apertura', { ascending: false })
+                .limit(1)
+                .maybeSingle()
+            : { data: null };
+
+          if (openSession) {
+            activeSessionId = openSession.id;
+            setCurrentSession(openSession);
+            localStorage.setItem('pos_active_session_id', openSession.id);
+          } else {
+            setCurrentSession(null);
+            localStorage.removeItem('pos_active_session_id');
+            setIsProcessingSale(false);
+            return alert('⚠️ La sesión de caja actual ya fue cerrada y no hay un turno abierto. Por favor abre un nuevo turno de caja antes de facturar.');
+          }
+        }
+      }
+
       const salePayload = {
-        session_id: currentSession?.id || null,
+        session_id: activeSessionId,
         store_id: selectedStore?.id || null,
         client_name: selectedCustomer.name,
         client_document: selectedCustomer.document,

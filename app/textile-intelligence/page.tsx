@@ -143,9 +143,20 @@ export default function TextileIntelligencePage() {
     return () => { cancelled = true; };
   }, []);
 
-  // Cargar datos reales de la prenda seleccionada
+  // Caché en memoria para que cambiar entre prendas sea instantáneo
+  const deepCacheRef = React.useRef<Map<string, { cuts: any[]; sewingOrders: any[]; inspections: any[]; garments: any[] }>>(new Map());
+
+  // Cargar datos reales de la prenda seleccionada (optimizado + caché)
   useEffect(() => {
     if (!selectedProductId) return;
+    const cached = deepCacheRef.current.get(selectedProductId);
+    if (cached) {
+      setProductCuts(cached.cuts);
+      setProductSewingOrders(cached.sewingOrders);
+      setProductInspections(cached.inspections);
+      setProductGarments(cached.garments);
+      return;
+    }
     const prod = products.find(p => String(p.id) === String(selectedProductId));
     let cancelled = false;
     (async () => {
@@ -154,9 +165,19 @@ export default function TextileIntelligencePage() {
         const [cutsRes, soRes, igRes] = await Promise.all([
           supabase.from('cuts').select('*, cut_sizes(*), orders(*, workshops(nombre_taller))').eq('product_id', selectedProductId),
           supabase.from('sewing_orders').select('*, workshops(nombre_taller)').eq('product_id', selectedProductId),
-          supabase.from('individual_garments').select('id, status, color_name, color_id, size_code, warehouse_id, order_id, reference_name, product_id').or(prod?.nombre_producto ? `product_id.eq.${selectedProductId},reference_name.ilike.%${prod.nombre_producto}%` : `product_id.eq.${selectedProductId}`).limit(3000)
+          supabase.from('individual_garments').select('id, status, color_name, color_id, size_code, warehouse_id, order_id, reference_name, product_id').eq('product_id', selectedProductId).limit(3000)
         ]);
         const soList = soRes.data || [];
+        let igList = igRes.data || [];
+        // Solo usar fallback por nombre si product_id no devolvió prendas (evita full-table scan)
+        if (igList.length === 0 && prod?.nombre_producto) {
+          const { data: igByName } = await supabase
+            .from('individual_garments')
+            .select('id, status, color_name, color_id, size_code, warehouse_id, order_id, reference_name, product_id')
+            .ilike('reference_name', `%${prod.nombre_producto}%`)
+            .limit(3000);
+          igList = igByName || [];
+        }
         const soIds = soList.map((s: any) => s.id);
         let qiList: any[] = [];
         if (soIds.length > 0) {
@@ -164,10 +185,17 @@ export default function TextileIntelligencePage() {
           qiList = qiData || [];
         }
         if (cancelled) return;
-        setProductCuts(cutsRes.data || []);
+        const cutsList = cutsRes.data || [];
+        deepCacheRef.current.set(selectedProductId, {
+          cuts: cutsList,
+          sewingOrders: soList,
+          inspections: qiList,
+          garments: igList
+        });
+        setProductCuts(cutsList);
         setProductSewingOrders(soList);
         setProductInspections(qiList);
-        setProductGarments(igRes.data || []);
+        setProductGarments(igList);
       } catch (e) {
         console.error('Error loading product deep analytics:', e);
       } finally {
@@ -175,7 +203,8 @@ export default function TextileIntelligencePage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [selectedProductId, products]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProductId]);
 
   // Búsqueda directa en Supabase si el usuario escribe algo fuera de la lista cargada
   const handleSearchChange = async (val: string) => {

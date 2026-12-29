@@ -236,6 +236,8 @@ export default function SettingsPage() {
           { module: 'tracking',           name: 'Seguimiento y Trazabilidad',         description: 'Trazabilidad y estado de envíos a talleres' },
           { module: 'analytics',          name: 'Analítica y Métricas',               description: 'Reportes y análisis de datos de producción' },
           { module: 'financial',          name: 'Módulo Financiero',                  description: 'Gestión financiera, contable y de facturación' },
+          { module: 'accounting',         name: 'Contabilidad Colombia',              description: 'PUC, comprobantes, impuestos DIAN, cartera y estados financieros' },
+          { module: 'shop',               name: 'Brainer Shop',                       description: 'E-Commerce y sincronización con Shopify' },
           { module: 'siigo',              name: 'Integración Siigo',                  description: 'Facturación electrónica e integración con Siigo' },
           { module: 'pos',                name: 'Punto de Venta (POS)',               description: 'Terminal de facturación táctil offline/online' },
           { module: 'store_admin',        name: 'Administración de Tiendas POS',      description: 'Gestión de sucursales, cajas y promociones' },
