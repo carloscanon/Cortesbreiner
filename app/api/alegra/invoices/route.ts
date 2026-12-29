@@ -242,10 +242,20 @@ export async function POST(req: Request) {
     if (!sanitizedInvoice.numberTemplate) {
       try {
         const templates = await AlegraClient.getNumberTemplates();
-        const activeList = Array.isArray(templates) ? templates.filter((t: any) => t.status === 'active') : [];
+        const activeList = Array.isArray(templates)
+          ? templates.filter((t: any) => {
+              if (t.status !== 'active') return false;
+              if (t.maxInvoiceNumber && t.nextInvoiceNumber && Number(t.nextInvoiceNumber) > Number(t.maxInvoiceNumber)) {
+                return false;
+              }
+              return true;
+            })
+          : [];
         const electronicActive =
+          activeList.find((t: any) => t.isElectronic === true && t.isDefault === true && t.documentType === 'invoice') ||
+          activeList.find((t: any) => t.isElectronic === true && String(t.prefix || '').toUpperCase().includes('FE') && t.isDefault === true) ||
           activeList.find((t: any) => t.isElectronic === true && String(t.prefix || '').toUpperCase().includes('FE')) ||
-          activeList.find((t: any) => t.isElectronic === true) ||
+          activeList.find((t: any) => t.isElectronic === true && t.documentType === 'invoice') ||
           activeList[0];
 
         if (electronicActive?.id) {
@@ -275,10 +285,14 @@ export async function POST(req: Request) {
     }
 
     if (!createRes.ok) {
+      const alegraDetail =
+        createRes.data?.message ||
+        (createRes.data?.errors ? JSON.stringify(createRes.data.errors) : null) ||
+        (typeof createRes.data === 'string' ? createRes.data : JSON.stringify(createRes.data));
       return NextResponse.json({
         success: false,
         status: createRes.status,
-        error: createRes.data?.message || 'Error al crear la factura en Alegra',
+        error: alegraDetail || 'Error al crear la factura en Alegra',
         details: createRes.data,
         rawRequest: createRes.rawRequest
       }, { status: createRes.status });
