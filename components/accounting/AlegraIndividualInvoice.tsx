@@ -545,7 +545,7 @@ export default function AlegraIndividualInvoice() {
                   <th style={{ padding: '8px' }}>Fecha</th>
                   <th style={{ padding: '8px' }}>Cliente</th>
                   <th style={{ padding: '8px' }}>Total</th>
-                  <th style={{ padding: '8px' }}>Estado</th>
+                  <th style={{ padding: '8px' }}>Código DIAN</th>
                 </tr>
               </thead>
               <tbody>
@@ -555,7 +555,9 @@ export default function AlegraIndividualInvoice() {
                     <td style={{ padding: '8px' }}>{inv.date || '-'}</td>
                     <td style={{ padding: '8px' }}>{inv.client?.name || '-'}</td>
                     <td style={{ padding: '8px' }}>${Number(inv.total || 0).toLocaleString('es-CO')}</td>
-                    <td style={{ padding: '8px' }}>{inv.stamp?.legalStatus || inv.status || '-'}</td>
+                    <td style={{ padding: '8px', fontFamily: 'monospace', fontSize: '11.5px', color: '#334155', wordBreak: 'break-all' }}>
+                      {inv.stamp?.cufe || inv.numberTemplate?.fullNumber || inv.stamp?.legalStatus || inv.status || '-'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

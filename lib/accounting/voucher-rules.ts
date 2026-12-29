@@ -22,6 +22,22 @@ export interface VoucherTypeParam {
 }
 
 export const VOUCHER_TYPE_PARAMS: Record<string, VoucherTypeParam> = {
+  AP: {
+    code: 'AP',
+    name: 'Comprobante de Apertura',
+    description: 'Carga de saldos iniciales de Activos, Pasivos, Patrimonio y cuenta puente 99999999',
+    blockedPrefixes: [],
+    requiredFields: [],
+    siigoDocumentType: 'CC',
+    rules: [
+      { lineOrder: 1, roleLabel: 'Caja / Bancos (Saldo Inicial)', accountPrefix: '111005', allowedSide: 'DEBIT', isRequired: false, defaultDescription: 'Saldo inicial bancos' },
+      { lineOrder: 2, roleLabel: 'Clientes Nacionales (Saldo Inicial)', accountPrefix: '130505', allowedSide: 'DEBIT', isRequired: false, defaultDescription: 'Saldo inicial cartera' },
+      { lineOrder: 3, roleLabel: 'Inventarios (Saldo Inicial)', accountPrefix: '1435', allowedSide: 'DEBIT', isRequired: false, defaultDescription: 'Saldo inicial inventario' },
+      { lineOrder: 4, roleLabel: 'Proveedores (Saldo Inicial)', accountPrefix: '220505', allowedSide: 'CREDIT', isRequired: false, defaultDescription: 'Saldo inicial proveedores' },
+      { lineOrder: 5, roleLabel: 'Capital / Patrimonio', accountPrefix: '310505', allowedSide: 'CREDIT', isRequired: false, defaultDescription: 'Saldo inicial patrimonio' },
+      { lineOrder: 6, roleLabel: 'Saldos Iniciales por Conciliar', accountPrefix: '99999999', allowedSide: 'BOTH', isRequired: false, defaultDescription: 'Cuenta puente saldos iniciales' },
+    ],
+  },
   FV: {
     code: 'FV',
     name: 'Factura de Venta',
