@@ -235,6 +235,9 @@ export async function POST(req: Request) {
     if (!sanitizedInvoice.paymentMethod) {
       sanitizedInvoice.paymentMethod = 'CASH';
     }
+    if (Array.isArray(sanitizedInvoice.payments) && sanitizedInvoice.payments.length > 0 && !sanitizedInvoice.status) {
+      sanitizedInvoice.status = 'open';
+    }
     // Asegurar resolución de numeración electrónica activa dinámicamente si no se especificó
     if (!sanitizedInvoice.numberTemplate) {
       try {
@@ -254,7 +257,22 @@ export async function POST(req: Request) {
     }
 
     // 2. Create Invoice in Alegra
-    const createRes = await AlegraClient.createInvoice(sanitizedInvoice);
+    let createRes = await AlegraClient.createInvoice(sanitizedInvoice);
+
+    // Fallback: si Alegra rechaza asociar pagos en creación por estado borrador, crear sin payments, timbrar y luego asociar pago
+    const errMsgLower = String(createRes.data?.message || '').toLowerCase();
+    const deferredPayments =
+      !createRes.ok &&
+      (errMsgLower.includes('borrador') || errMsgLower.includes('draft')) &&
+      Array.isArray(sanitizedInvoice.payments) &&
+      sanitizedInvoice.payments.length > 0
+        ? sanitizedInvoice.payments
+        : null;
+
+    if (deferredPayments) {
+      const { payments: _omitted, ...invoiceWithoutPayments } = sanitizedInvoice;
+      createRes = await AlegraClient.createInvoice(invoiceWithoutPayments);
+    }
 
     if (!createRes.ok) {
       return NextResponse.json({
@@ -275,6 +293,19 @@ export async function POST(req: Request) {
         stampRes = await AlegraClient.stampInvoice(createdInvoice.id);
       } catch (eStamp: any) {
         stampRes = { ok: false, error: eStamp.message || String(eStamp) };
+      }
+    }
+
+    // 4. Registrar pagos diferidos si la factura se creó primero sin payments
+    if (deferredPayments && createdInvoice?.id) {
+      for (const p of deferredPayments) {
+        await AlegraClient.request('POST', '/payments', {
+          date: p.date || sanitizedInvoice.date,
+          bankAccount: p.account || { id: 2 },
+          paymentMethod: p.paymentMethod || 'cash',
+          type: 'in',
+          invoices: [{ id: Number(createdInvoice.id), amount: Number(p.amount || 0) }],
+        }).catch(() => {});
       }
     }
 
