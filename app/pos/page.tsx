@@ -5919,21 +5919,21 @@ export default function POSPage() {
                         if (!newCustName || !selectedStore) return;
                         try {
                           const payload: any = { 
-                            name: newCustName, 
-                            identification: newCustDoc, 
-                            email: newCustEmail, 
-                            phone: newCustPhone,
+                            name: newCustName.trim(), 
+                            identification: newCustDoc.trim(), 
+                            email: newCustEmail.trim(), 
+                            phone: newCustPhone.trim(),
                             store_id: selectedStore.id,
                             tipo_documento: newCustTypeDoc,
                             tipo_persona: newCustTypePerson,
-                            direccion: newCustAddress,
-                            ciudad: newCustCity,
+                            direccion: newCustAddress.trim(),
+                            ciudad: newCustCity.trim(),
                             avatar_url: newCustAvatarUrl,
                             price_list_id: newCustPriceListId || null
                           };
                           const { error } = editingCustomerId
                             ? await supabase.from('siigo_customers').update(payload).eq('id', editingCustomerId)
-                            : await supabase.from('siigo_customers').insert(payload);
+                            : await supabase.from('siigo_customers').upsert(payload, { onConflict: 'identification' });
                           if (error) throw error;
                           
                           setNewCustName(''); setNewCustDoc(''); setNewCustEmail(''); setNewCustPhone('');
@@ -10124,21 +10124,21 @@ export default function POSPage() {
                     if (!newCustName || !selectedStore) return;
                     try {
                       const payload: any = { 
-                        name: newCustName, 
-                        identification: newCustDoc, 
-                        email: newCustEmail, 
-                        phone: newCustPhone,
+                        name: newCustName.trim(), 
+                        identification: newCustDoc.trim(), 
+                        email: newCustEmail.trim(), 
+                        phone: newCustPhone.trim(),
                         store_id: selectedStore.id,
                         tipo_documento: newCustTypeDoc,
                         tipo_persona: newCustTypePerson,
-                        direccion: newCustAddress,
-                        ciudad: newCustCity,
+                        direccion: newCustAddress.trim(),
+                        ciudad: newCustCity.trim(),
                         avatar_url: newCustAvatarUrl,
                         price_list_id: newCustPriceListId || null
                       };
                       const { data, error } = editingCustomerId
                         ? await supabase.from('siigo_customers').update(payload).eq('id', editingCustomerId).select().single()
-                        : await supabase.from('siigo_customers').insert(payload).select().single();
+                        : await supabase.from('siigo_customers').upsert(payload, { onConflict: 'identification' }).select().single();
                       if (error) throw error;
                       
                       fetchCrmCustomers();
