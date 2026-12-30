@@ -57,6 +57,8 @@ export default function BrainerShopDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [health, setHealth] = useState<any>(null);
   const [orderTab, setOrderTab] = useState<'all' | 'new' | 'in_progress' | 'ready' | 'shipped'>('all');
+  const [ordersPage, setOrdersPage] = useState(1);
+  const ORDERS_PER_PAGE = 10;
 
   const loadHealth = async (background = false) => {
     if (background) setRefreshing(true);
@@ -171,6 +173,13 @@ export default function BrainerShopDashboard() {
     if (orderTab === 'ready') return recentOrders.filter(o => o.operational_status === 'ready_to_ship');
     return recentOrders.filter(o => ['shipped', 'delivered'].includes(o.operational_status));
   }, [recentOrders, orderTab]);
+
+  const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
+  const safeOrdersPage = Math.min(ordersPage, totalOrderPages);
+  const paginatedOrders = useMemo(() => {
+    const start = (safeOrdersPage - 1) * ORDERS_PER_PAGE;
+    return filteredOrders.slice(start, start + ORDERS_PER_PAGE);
+  }, [filteredOrders, safeOrdersPage]);
 
   const alerts = [
     {
@@ -454,7 +463,7 @@ export default function BrainerShopDashboard() {
                   <button
                     key={t.key}
                     type="button"
-                    onClick={() => setOrderTab(t.key as any)}
+                    onClick={() => { setOrderTab(t.key as any); setOrdersPage(1); }}
                     style={{
                       padding: '0.35rem 0.8rem',
                       borderRadius: '999px',
@@ -518,7 +527,7 @@ export default function BrainerShopDashboard() {
                       </td>
                     </tr>
                   ) : (
-                    filteredOrders.map(o => {
+                    paginatedOrders.map(o => {
                       const st = OP_STATUS_META[o.operational_status || 'new'] || OP_STATUS_META.new;
                       const dateStr = o.placed_at
                         ? new Date(o.placed_at).toLocaleString('es-CO', {
@@ -576,6 +585,73 @@ export default function BrainerShopDashboard() {
                 </tbody>
               </table>
             </div>
+
+            {filteredOrders.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.6rem',
+                  marginTop: '0.85rem',
+                  paddingTop: '0.75rem',
+                  borderTop: '1px solid #f1f5f9',
+                  fontSize: '0.73rem',
+                  color: '#64748b'
+                }}
+              >
+                <span style={{ fontWeight: '600' }}>
+                  Mostrando{' '}
+                  <strong style={{ color: '#0f172a' }}>
+                    {(safeOrdersPage - 1) * ORDERS_PER_PAGE + 1}–{Math.min(safeOrdersPage * ORDERS_PER_PAGE, filteredOrders.length)}
+                  </strong>{' '}
+                  de <strong style={{ color: '#0f172a' }}>{filteredOrders.length}</strong> pedidos
+                </span>
+                {totalOrderPages > 1 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <button
+                      type="button"
+                      disabled={safeOrdersPage <= 1}
+                      onClick={() => setOrdersPage(p => Math.max(1, p - 1))}
+                      style={{
+                        padding: '0.32rem 0.7rem',
+                        borderRadius: '8px',
+                        border: '1px solid #e2e8f0',
+                        backgroundColor: safeOrdersPage <= 1 ? '#f8fafc' : 'white',
+                        color: safeOrdersPage <= 1 ? '#94a3b8' : '#334155',
+                        fontSize: '0.72rem',
+                        fontWeight: '700',
+                        cursor: safeOrdersPage <= 1 ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      Anterior
+                    </button>
+                    <span style={{ fontWeight: '800', color: '#0f172a', padding: '0 0.25rem' }}>
+                      {safeOrdersPage} / {totalOrderPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeOrdersPage >= totalOrderPages}
+                      onClick={() => setOrdersPage(p => Math.min(totalOrderPages, p + 1))}
+                      style={{
+                        padding: '0.32rem 0.7rem',
+                        borderRadius: '8px',
+                        border: '1px solid #80082E',
+                        backgroundColor: safeOrdersPage >= totalOrderPages ? '#f8fafc' : '#80082E',
+                        color: safeOrdersPage >= totalOrderPages ? '#94a3b8' : 'white',
+                        borderColor: safeOrdersPage >= totalOrderPages ? '#e2e8f0' : '#80082E',
+                        fontSize: '0.72rem',
+                        fontWeight: '700',
+                        cursor: safeOrdersPage >= totalOrderPages ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      Siguiente
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Alcance Nacional en Colombia */}
