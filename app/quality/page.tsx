@@ -515,15 +515,32 @@ export default function QualityPage() {
 
     try {
       setLoading(true);
-      const { error } = await supabase
-        .from('quality_inspections')
-        .update({ 
-          status: newStatus,
-          notes: isCurrentlyDisabled ? (inspection.notes || '').replace('[INHABILITADO] ', '') : `[INHABILITADO] ${inspection.notes || ''}`
-        })
-        .eq('id', inspection.id);
+      const isVirtual = String(inspection.id || '').startsWith('virtual-');
+      const updatedNotes = isCurrentlyDisabled
+        ? (inspection.notes || '').replace('[INHABILITADO] ', '')
+        : `[INHABILITADO] ${inspection.notes || ''}`;
 
-      if (error) throw error;
+      if (isVirtual) {
+        const sewingOrderId = inspection.sewing_order_id || String(inspection.id).replace('virtual-', '');
+        const { error } = await supabase
+          .from('quality_inspections')
+          .insert({
+            sewing_order_id: sewingOrderId,
+            status: newStatus,
+            notes: updatedNotes,
+            operator_name: inspection.operator_name || 'Inspector',
+          });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('quality_inspections')
+          .update({
+            status: newStatus,
+            notes: updatedNotes,
+          })
+          .eq('id', inspection.id);
+        if (error) throw error;
+      }
 
       alert(`✓ Orden ${isCurrentlyDisabled ? 'restaurada a Calidad' : 'archivada en Históricos'} correctamente.`);
       fetchInspections();
