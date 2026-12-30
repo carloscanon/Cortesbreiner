@@ -32,8 +32,8 @@ const OPERATIONAL_LABELS: Record<string, string> = {
   new: 'Nuevo',
   sourcing: 'Abasteciendo',
   allocated: 'Asignado',
-  picking: 'En Picking',
-  packing: 'En Packing',
+  picking: 'En Alistamiento',
+  packing: 'En Empacado',
   ready_to_ship: 'Listo Despacho',
   shipped: 'Despachado',
   delivered: 'Entregado',
@@ -289,8 +289,8 @@ function ShopOrdersContent() {
     { id: 'pending_payment', label: 'Pendientes Pago', count: stageCounts.pending_payment || 0 },
     { id: 'sourcing', label: 'Abastecimiento', count: stageCounts.sourcing || 0 },
     { id: 'allocated', label: 'Asignados', count: stageCounts.allocated || 0 },
-    { id: 'picking', label: 'Picking', count: stageCounts.picking || 0 },
-    { id: 'packing', label: 'Packing', count: stageCounts.packing || 0 },
+    { id: 'picking', label: 'Alistamiento', count: stageCounts.picking || 0 },
+    { id: 'packing', label: 'Empacado', count: stageCounts.packing || 0 },
     { id: 'ready_to_ship', label: 'Listos Despacho', count: stageCounts.ready_to_ship || 0 },
     { id: 'shipped', label: 'Despachados', count: stageCounts.shipped || 0 },
     { id: 'exception', label: 'Excepciones', count: stageCounts.exception || 0 },
@@ -532,23 +532,24 @@ function ShopOrdersContent() {
       {/* Contextual Bulk Action Bar */}
       {selectedIds.length > 0 && (
         <div style={{
-          backgroundColor: '#0f172a', color: 'white', borderRadius: '12px',
-          padding: '0.7rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem'
+          background: 'linear-gradient(135deg, #80082E 0%, #610522 100%)', color: 'white', borderRadius: '12px',
+          padding: '0.7rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem',
+          boxShadow: '0 4px 12px rgba(128, 8, 46, 0.2)'
         }}>
           <span style={{ fontSize: '0.8rem', fontWeight: '800' }}>
             {selectedIds.length} pedido(s) seleccionado(s)
           </span>
-          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-            <button type="button" disabled={bulkBusy} onClick={() => handleBulkAction('print_batch')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', borderRadius: '8px', border: 'none', backgroundColor: '#80082E', color: 'white', fontSize: '0.74rem', fontWeight: '800', cursor: 'pointer' }}>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="button" disabled={bulkBusy} onClick={() => handleBulkAction('print_batch')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.85rem', borderRadius: '8px', border: 'none', backgroundColor: 'white', color: '#80082E', fontSize: '0.74rem', fontWeight: '800', cursor: 'pointer' }}>
               <Printer size={13} /> Imprimir Lote
             </button>
-            <button type="button" disabled={bulkBusy} onClick={() => handleBulkAction('mark_picking')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: 'transparent', color: 'white', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer' }}>
-              Pasar a Picking
+            <button type="button" disabled={bulkBusy} onClick={() => handleBulkAction('mark_picking')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.12)', color: 'white', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer' }}>
+              Pasar a Alistamiento
             </button>
-            <button type="button" disabled={bulkBusy} onClick={() => handleBulkAction('mark_packing')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: 'transparent', color: 'white', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer' }}>
-              Pasar a Packing
+            <button type="button" disabled={bulkBusy} onClick={() => handleBulkAction('mark_packing')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.12)', color: 'white', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer' }}>
+              Pasar a Empacado
             </button>
-            <button type="button" onClick={() => setSelectedIds([])} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '0.74rem' }}>
+            <button type="button" onClick={() => setSelectedIds([])} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: '0.74rem', fontWeight: '700', padding: '0.3rem 0.5rem' }}>
               Limpiar
             </button>
           </div>
@@ -736,7 +737,7 @@ function ShopOrdersContent() {
                       <Play size={13} /> {allocatingId === drawerData.order.id ? 'Abasteciendo...' : 'Ejecutar Abastecimiento'}
                     </button>
                     <Link href="/shop/packing" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.48rem 0.9rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: 'white', color: '#0f172a', fontSize: '0.75rem', fontWeight: '800', textDecoration: 'none' }}>
-                      Ir a Packing
+                      Ir a Empacado
                     </Link>
                   </div>
 
