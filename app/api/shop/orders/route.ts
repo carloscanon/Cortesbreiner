@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(req: Request) {
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -105,6 +108,17 @@ export async function GET(req: Request) {
     });
 
     const totalCount = filtered.length;
+    const consolidatedTotal = filtered.reduce((sum: number, o: any) => {
+      if ((o.operational_status || '') === 'cancelled') return sum;
+      return sum + (Number(o.total_amount) || 0);
+    }, 0);
+    const inProcessCount = filtered.filter((o: any) =>
+      !['shipped', 'delivered', 'cancelled'].includes(String(o.operational_status || 'new'))
+    ).length;
+    const dispatchedCount = filtered.filter((o: any) =>
+      ['shipped', 'delivered'].includes(String(o.operational_status || ''))
+    ).length;
+
     const startIdx = (page - 1) * pageSize;
     const paginated = filtered.slice(startIdx, startIdx + pageSize);
 
@@ -112,6 +126,9 @@ export async function GET(req: Request) {
       ok: true,
       orders: paginated,
       totalCount,
+      consolidatedTotal,
+      inProcessCount,
+      dispatchedCount,
       page,
       pageSize,
       stageCounts

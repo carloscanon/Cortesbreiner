@@ -312,9 +312,9 @@ export default function ShopAlistamientoPage() {
               style={{ textAlign: 'left', backgroundColor: PALETTE.surface, borderRadius: '12px', padding: '0.65rem 0.85rem', border: `1px solid ${PALETTE.border}`, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 2px 6px rgba(20,38,74,0.03)' }}
             >
               <div>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: PALETTE.muted }}>{k.label}</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 900, color: PALETTE.text, lineHeight: 1.1, margin: '1px 0', ...tabular }}>{k.value}</div>
-                <div style={{ fontSize: '0.64rem', color: PALETTE.muted }}>{k.sub}</div>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: PALETTE.muted }}>{k.label}</div>
+                <div style={{ fontSize: '2.1rem', fontWeight: 950, color: PALETTE.text, lineHeight: 1.05, letterSpacing: '-0.03em', margin: '2px 0', ...tabular }}>{k.value}</div>
+                <div style={{ fontSize: '0.66rem', color: PALETTE.muted }}>{k.sub}</div>
               </div>
               <div style={{ width: '32px', height: '32px', borderRadius: '9px', backgroundColor: `${k.color}15`, color: k.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon size={16} />

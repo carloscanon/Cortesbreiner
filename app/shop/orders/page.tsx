@@ -77,6 +77,9 @@ function ShopOrdersContent() {
 
   const [orders, setOrders] = useState<any[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [consolidatedTotal, setConsolidatedTotal] = useState(0);
+  const [inProcessCount, setInProcessCount] = useState(0);
+  const [dispatchedCount, setDispatchedCount] = useState(0);
   const [stageCounts, setStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -146,11 +149,14 @@ function ShopOrdersContent() {
         page: String(page),
         pageSize: String(pageSize)
       });
-      const res = await fetch(`/api/shop/orders?${qs.toString()}`);
+      const res = await fetch(`/api/shop/orders?${qs.toString()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.ok) {
         setOrders(data.orders || []);
         setTotalCount(data.totalCount || 0);
+        setConsolidatedTotal(data.consolidatedTotal || 0);
+        setInProcessCount(data.inProcessCount || 0);
+        setDispatchedCount(data.dispatchedCount || 0);
         setStageCounts(data.stageCounts || {});
       }
     } finally {
@@ -364,6 +370,22 @@ function ShopOrdersContent() {
 
           <button
             type="button"
+            onClick={loadOrders}
+            disabled={loading}
+            title="Recargar pedidos y tarjetas desde la base de datos"
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+              padding: '0.5rem 0.85rem', borderRadius: '9px', border: '1px solid #0f172a',
+              backgroundColor: '#0f172a', color: 'white', fontSize: '0.74rem', fontWeight: '800',
+              cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1
+            }}
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            {loading ? 'Actualizando...' : 'Actualizar'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleSync('full')}
             disabled={syncing}
             title="Sincronizar los últimos 50 pedidos completos desde Shopify"
@@ -392,28 +414,28 @@ function ShopOrdersContent() {
         </div>
       )}
 
-      {/* Tarjetas de Resumen Consolidado */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-        <div style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.85rem 1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Total Pedidos</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#0f172a', marginTop: '0.2rem' }}>{orders.length}</div>
+      {/* Tarjetas de Resumen Consolidado (100% Base de Datos) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
+        <div style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1rem 1.15rem' }}>
+          <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Total Pedidos</div>
+          <div style={{ fontSize: '2.45rem', fontWeight: '950', color: '#0f172a', marginTop: '0.25rem', lineHeight: 1.05, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{totalCount.toLocaleString('es-CO')}</div>
         </div>
-        <div style={{ backgroundColor: 'white', border: '1px solid #fde68a', borderRadius: '12px', padding: '0.85rem 1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#b45309', textTransform: 'uppercase' }}>Por Alistar / Proceso</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#d97706', marginTop: '0.2rem' }}>
-            {orders.filter(o => !['dispatched', 'delivered', 'cancelled'].includes(String(o.status || '').toLowerCase())).length}
+        <div style={{ backgroundColor: 'white', border: '1px solid #fde68a', borderRadius: '14px', padding: '1rem 1.15rem' }}>
+          <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#b45309', textTransform: 'uppercase' }}>Por Alistar / Proceso</div>
+          <div style={{ fontSize: '2.45rem', fontWeight: '950', color: '#d97706', marginTop: '0.25rem', lineHeight: 1.05, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
+            {inProcessCount.toLocaleString('es-CO')}
           </div>
         </div>
-        <div style={{ backgroundColor: 'white', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '0.85rem 1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#15803d', textTransform: 'uppercase' }}>Despachados / Entregados</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#16a34a', marginTop: '0.2rem' }}>
-            {orders.filter(o => ['dispatched', 'delivered'].includes(String(o.status || '').toLowerCase())).length}
+        <div style={{ backgroundColor: 'white', border: '1px solid #bbf7d0', borderRadius: '14px', padding: '1rem 1.15rem' }}>
+          <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#15803d', textTransform: 'uppercase' }}>Despachados / Entregados</div>
+          <div style={{ fontSize: '2.45rem', fontWeight: '950', color: '#16a34a', marginTop: '0.25rem', lineHeight: 1.05, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
+            {dispatchedCount.toLocaleString('es-CO')}
           </div>
         </div>
-        <div style={{ backgroundColor: 'white', border: '1px solid #fecdd3', borderRadius: '12px', padding: '0.85rem 1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#80082E', textTransform: 'uppercase' }}>Valor Consolidado</div>
-          <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#80082E', marginTop: '0.2rem' }}>
-            ${orders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0).toLocaleString('es-CO')}
+        <div style={{ backgroundColor: 'white', border: '1px solid #fecdd3', borderRadius: '14px', padding: '1rem 1.15rem' }}>
+          <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#80082E', textTransform: 'uppercase' }}>Valor Consolidado</div>
+          <div style={{ fontSize: '2.05rem', fontWeight: '950', color: '#80082E', marginTop: '0.25rem', lineHeight: 1.05, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
+            ${consolidatedTotal.toLocaleString('es-CO')}
           </div>
         </div>
       </div>
@@ -592,7 +614,22 @@ function ShopOrdersContent() {
                         onChange={e => setSelectedIds(prev => e.target.checked ? [...prev, o.id] : prev.filter(id => id !== o.id))}
                       />
                     </td>
-                    <td style={{ padding: '0.68rem', fontWeight: '900', color: '#80082E' }}>{o.order_number}</td>
+                    <td style={{ padding: '0.68rem' }}>
+                      <span style={{
+                        display: 'inline-block',
+                        fontSize: '0.92rem',
+                        fontWeight: '950',
+                        color: '#80082E',
+                        backgroundColor: '#fdf2f8',
+                        border: '1px solid #fbcfe8',
+                        padding: '0.22rem 0.6rem',
+                        borderRadius: '8px',
+                        fontFamily: 'monospace',
+                        letterSpacing: '0.02em'
+                      }}>
+                        {o.order_number}
+                      </span>
+                    </td>
                     {cols.fecha && (
                       <td style={{ padding: '0.68rem', color: '#64748b', whiteSpace: 'nowrap' }}>
                         {new Date(o.placed_at).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' })}

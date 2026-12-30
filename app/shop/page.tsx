@@ -345,7 +345,7 @@ export default function BrainerShopDashboard() {
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '0.4rem' }}>
                 <div>
-                  <div style={{ fontSize: loading ? '1.25rem' : (String(c.value).length > 10 ? '1.65rem' : '2.15rem'), fontWeight: '950', color: '#0f172a', lineHeight: 1.05, letterSpacing: '-0.025em', fontVariantNumeric: 'tabular-nums' }}>
+                  <div style={{ fontSize: loading ? '1.35rem' : (String(c.value).length > 10 ? '1.95rem' : '2.45rem'), fontWeight: '950', color: '#0f172a', lineHeight: 1.05, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
                     {loading ? '—' : c.value}
                   </div>
                   {c.delta !== null && (
@@ -385,7 +385,7 @@ export default function BrainerShopDashboard() {
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: '0.55rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: '0.75rem' }}>
               {pipeline.map((st) => {
                 const Icon = st.icon;
                 return (
@@ -393,22 +393,23 @@ export default function BrainerShopDashboard() {
                     key={st.key}
                     href={st.href}
                     style={{
-                      padding: '0.75rem 0.65rem',
-                      borderRadius: '12px',
+                      padding: '1.1rem 0.85rem',
+                      borderRadius: '14px',
                       backgroundColor: st.bg,
-                      border: '1px solid rgba(15,23,42,0.06)',
+                      border: `1.5px solid ${st.color}25`,
                       textDecoration: 'none',
                       color: '#0f172a',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
                       textAlign: 'center',
-                      gap: '0.28rem'
+                      gap: '0.4rem',
+                      boxShadow: '0 2px 8px rgba(15,23,42,0.03)'
                     }}
                   >
-                    <Icon size={17} color={st.color} />
-                    <span style={{ fontSize: '0.7rem', fontWeight: '700', color: '#475569' }}>{st.label}</span>
-                    <span style={{ fontSize: '1.25rem', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
+                    <Icon size={22} color={st.color} />
+                    <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#334155' }}>{st.label}</span>
+                    <span style={{ fontSize: '2.05rem', fontWeight: '950', color: st.color, lineHeight: 1.05, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
                       {st.count}
                     </span>
                   </Link>

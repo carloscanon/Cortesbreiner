@@ -178,10 +178,14 @@ export default function FinishedGoodsInventory() {
   const [selectedTransferForDetail, setSelectedTransferForDetail] = useState<any>(null);
   const [exportingTransferExcelId, setExportingTransferExcelId] = useState<string | null>(null);
 
-  // Modal y filtros para Reporte Consolidado Macro de Traslados por Bodega y Día
+  // Modal y filtros para Reporte Consolidado Macro de Traslados por Bodega y Rango de Fechas
   const [showMacroTransferModal, setShowMacroTransferModal] = useState(false);
   const [macroDestWarehouseId, setMacroDestWarehouseId] = useState<string>('');
-  const [macroTransferDate, setMacroTransferDate] = useState<string>(() => {
+  const [macroTransferDateFrom, setMacroTransferDateFrom] = useState<string>(() => {
+    const today = new Date();
+    return today.toISOString().slice(0, 10);
+  });
+  const [macroTransferDateTo, setMacroTransferDateTo] = useState<string>(() => {
     const today = new Date();
     return today.toISOString().slice(0, 10);
   });
@@ -742,8 +746,12 @@ export default function FinishedGoodsInventory() {
       alert('Por favor selecciona la bodega de destino.');
       return;
     }
-    if (!macroTransferDate) {
-      alert('Por favor selecciona la fecha del traslado.');
+    if (!macroTransferDateFrom || !macroTransferDateTo) {
+      alert('Por favor selecciona el rango de fechas (Desde y Hasta).');
+      return;
+    }
+    if (macroTransferDateFrom > macroTransferDateTo) {
+      alert('La fecha "Desde" no puede ser mayor que la fecha "Hasta".');
       return;
     }
 
@@ -753,9 +761,12 @@ export default function FinishedGoodsInventory() {
       const destWh = warehouses.find(w => String(w.id) === String(macroDestWarehouseId));
       const destWhName = destWh?.nombre_bodega || 'Bodega';
 
-      // Definir rango de fecha (día completo en hora local)
-      const startDateStr = `${macroTransferDate}T00:00:00.000Z`;
-      const endDateStr = `${macroTransferDate}T23:59:59.999Z`;
+      // Definir rango de fechas amplio por diferencia horaria UTC-5
+      const fromDt = new Date(`${macroTransferDateFrom}T00:00:00.000Z`);
+      const toDt = new Date(`${macroTransferDateTo}T23:59:59.999Z`);
+      toDt.setHours(toDt.getHours() + 6);
+      const startDateStr = fromDt.toISOString();
+      const endDateStr = toDt.toISOString();
 
       // Consultar todos los traslados que tuvieron como destino esta bodega en la fecha indicada
       const { data: dbTransfers, error: fetchErr } = await supabase
@@ -778,20 +789,15 @@ export default function FinishedGoodsInventory() {
 
       if (fetchErr) throw fetchErr;
 
-      // Filtrar también en memoria por fecha si hay discrepancias de zona horaria
+      // Filtrar en memoria por rango de fechas en zona horaria local
       let targetTransfers = (dbTransfers || []).filter((tx: any) => {
         if (!tx.created_at) return false;
         const localDate = new Date(tx.created_at).toLocaleDateString('en-CA'); // YYYY-MM-DD
-        return localDate === macroTransferDate || tx.created_at.startsWith(macroTransferDate);
+        return localDate >= macroTransferDateFrom && localDate <= macroTransferDateTo;
       });
 
-      // Si no encontró por rango estricto UTC, verificar con filtro amplio
-      if (targetTransfers.length === 0 && (dbTransfers || []).length > 0) {
-        targetTransfers = dbTransfers || [];
-      }
-
       if (targetTransfers.length === 0) {
-        alert(`No se encontraron traslados hacia la bodega "${destWhName}" en la fecha ${macroTransferDate}.`);
+        alert(`No se encontraron traslados hacia la bodega "${destWhName}" entre ${macroTransferDateFrom} y ${macroTransferDateTo}.`);
         setIsExportingMacroTransfer(false);
         return;
       }
@@ -894,7 +900,7 @@ export default function FinishedGoodsInventory() {
 
       const sheet1Rows: any[][] = [
         ['INFORME CONSOLIDADO DE TRASLADOS HACIA BODEGA'],
-        ['Bodega Destino', destWhName, 'Fecha de Traslado', macroTransferDate],
+        ['Bodega Destino', destWhName, 'Rango de Fechas', `${macroTransferDateFrom} a ${macroTransferDateTo}`],
         ['Total Traslados', targetTransfers.length, 'Total Prendas Despachadas', macroGrandTotalUnits],
         ['Generado el', new Date().toLocaleString('es-CO'), 'Usuario', profile?.nombre || user?.email || 'Sistema'],
         [],
@@ -965,7 +971,7 @@ export default function FinishedGoodsInventory() {
 
       targetTransfers.forEach((tx: any) => {
         const txCode = `TR-${tx.consecutive || tx.id?.slice(0, 6)}`;
-        const txDateTime = tx.created_at ? new Date(tx.created_at).toLocaleString('es-CO') : macroTransferDate;
+        const txDateTime = tx.created_at ? new Date(tx.created_at).toLocaleString('es-CO') : `${macroTransferDateFrom} - ${macroTransferDateTo}`;
         const origName = tx.orig?.nombre_bodega || '—';
         const usuario = tx.usuario || 'Sistema';
 
@@ -1071,7 +1077,7 @@ export default function FinishedGoodsInventory() {
       XLSX.utils.book_append_sheet(wb, wsDiscriminado, 'Discriminado');
 
       const cleanWh = destWhName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      const macroFilename = `Reporte_Traslados_${cleanWh}_${macroTransferDate}.xlsx`;
+      const macroFilename = `Reporte_Traslados_${cleanWh}_${macroTransferDateFrom}_a_${macroTransferDateTo}.xlsx`;
 
       const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -8088,24 +8094,45 @@ export default function FinishedGoodsInventory() {
                 </select>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '800', color: '#334155', marginBottom: '0.4rem' }}>
-                  Fecha de los Traslados:
-                </label>
-                <input
-                  type="date"
-                  value={macroTransferDate}
-                  onChange={e => setMacroTransferDate(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.7rem 0.85rem',
-                    borderRadius: '10px',
-                    border: '1.5px solid #cbd5e1',
-                    fontSize: '0.88rem',
-                    fontWeight: '700',
-                    backgroundColor: 'white'
-                  }}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '800', color: '#334155', marginBottom: '0.4rem' }}>
+                    Fecha Desde:
+                  </label>
+                  <input
+                    type="date"
+                    value={macroTransferDateFrom}
+                    onChange={e => setMacroTransferDateFrom(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.7rem 0.85rem',
+                      borderRadius: '10px',
+                      border: '1.5px solid #cbd5e1',
+                      fontSize: '0.88rem',
+                      fontWeight: '700',
+                      backgroundColor: 'white'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '800', color: '#334155', marginBottom: '0.4rem' }}>
+                    Fecha Hasta:
+                  </label>
+                  <input
+                    type="date"
+                    value={macroTransferDateTo}
+                    onChange={e => setMacroTransferDateTo(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.7rem 0.85rem',
+                      borderRadius: '10px',
+                      border: '1.5px solid #cbd5e1',
+                      fontSize: '0.88rem',
+                      fontWeight: '700',
+                      backgroundColor: 'white'
+                    }}
+                  />
+                </div>
               </div>
 
               <div style={{
@@ -8147,7 +8174,7 @@ export default function FinishedGoodsInventory() {
                 </button>
                 <button
                   type="button"
-                  disabled={!macroDestWarehouseId || !macroTransferDate || isExportingMacroTransfer}
+                  disabled={!macroDestWarehouseId || !macroTransferDateFrom || !macroTransferDateTo || isExportingMacroTransfer}
                   onClick={handleExportMacroTransfersByDayAndWarehouse}
                   style={{
                     padding: '0.65rem 1.5rem',
@@ -8157,8 +8184,8 @@ export default function FinishedGoodsInventory() {
                     color: 'white',
                     fontWeight: '900',
                     fontSize: '0.85rem',
-                    cursor: (!macroDestWarehouseId || !macroTransferDate || isExportingMacroTransfer) ? 'not-allowed' : 'pointer',
-                    opacity: (!macroDestWarehouseId || !macroTransferDate || isExportingMacroTransfer) ? 0.6 : 1,
+                    cursor: (!macroDestWarehouseId || !macroTransferDateFrom || !macroTransferDateTo || isExportingMacroTransfer) ? 'not-allowed' : 'pointer',
+                    opacity: (!macroDestWarehouseId || !macroTransferDateFrom || !macroTransferDateTo || isExportingMacroTransfer) ? 0.6 : 1,
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
