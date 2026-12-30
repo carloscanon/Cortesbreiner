@@ -50,8 +50,8 @@ export default function ShopAlistamientoPage() {
     setLoading(true);
     try {
       const [resPick, resAlloc] = await Promise.all([
-        fetch('/api/shop/orders?status=picking', { cache: 'no-store' }),
-        fetch('/api/shop/orders?status=allocated', { cache: 'no-store' }),
+        fetch('/api/shop/orders?status=picking&pageSize=100', { cache: 'no-store' }),
+        fetch('/api/shop/orders?status=allocated&pageSize=100', { cache: 'no-store' }),
       ]);
       const [dPick, dAlloc] = await Promise.all([resPick.json(), resAlloc.json()]);
       const merged = [
@@ -149,6 +149,36 @@ export default function ShopAlistamientoPage() {
       if (!data.ok) throw new Error(data.error || 'No se pudo cambiar la bodega');
       setMsg({ ok: true, text: `Origen actualizado a ${data.warehouse_name}.` });
       setExpandedWhItemId(null);
+      await load();
+    } catch (err: any) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleFulfillmentAction = async (
+    orderId: string,
+    action: 'send_to_production' | 'reserve_and_transfer',
+    item: any,
+    warehouseId?: string
+  ) => {
+    setBusyId(orderId);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/shop/orders/${orderId}/fulfillment-actions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          itemId: item.id,
+          warehouseId,
+          quantity: Number(item.quantity || 1),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Error ejecutando acción');
+      setMsg({ ok: true, text: data.message });
       await load();
     } catch (err: any) {
       setMsg({ ok: false, text: err.message });
@@ -441,6 +471,7 @@ export default function ShopAlistamientoPage() {
                   const activeWhId = currentAlloc?.warehouse_id || it.default_warehouse_id || '';
                   const activeWhName = currentAlloc?.warehouse_name || it.default_warehouse_name || 'Bodega 101 Principal';
                   const activeStock = (it.stock_by_warehouse || []).find((s: any) => s.warehouse_id === activeWhId)?.available;
+                  const totalStockAllWh = (it.stock_by_warehouse || []).reduce((s: number, w: any) => s + Number(w.available || 0), 0);
                   const isExpanded = expandedWhItemId === it.id;
 
                   return (
@@ -510,6 +541,25 @@ export default function ShopAlistamientoPage() {
                             >
                               {isExpanded ? 'Ocultar' : 'Cambiar bodega'}
                             </button>
+                            {totalStockAllWh === 0 ? (
+                              <button
+                                type="button"
+                                disabled={busyId === activeOrder.id}
+                                onClick={() => handleFulfillmentAction(activeOrder.id, 'send_to_production', it)}
+                                style={{ border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#B91C1C', borderRadius: '5px', padding: '1px 7px', fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
+                              >
+                                🏭 Sin stock · Enviar a Producción
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busyId === activeOrder.id}
+                                onClick={() => handleFulfillmentAction(activeOrder.id, 'reserve_and_transfer', it, activeWhId)}
+                                style={{ border: '1px solid #A7F3D0', backgroundColor: '#ECFDF5', color: '#065F46', borderRadius: '5px', padding: '1px 7px', fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
+                              >
+                                📦 Apartar y Crear Traslado
+                              </button>
+                            )}
                           </div>
                         </div>
 

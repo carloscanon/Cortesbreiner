@@ -16,11 +16,18 @@ export default function ShopPackingPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    fetch('/api/shop/orders')
+    fetch('/api/shop/orders?status=packing&pageSize=100', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
-        if (d.ok) setOrders(d.orders || []);
+        if (d.ok) {
+          const list = d.orders || [];
+          setOrders(list);
+          if (list.length > 0 && !selectedOrderId) {
+            setSelectedOrderId(list[0].id);
+          }
+        }
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadOrderDetail = async (orderId: string) => {
