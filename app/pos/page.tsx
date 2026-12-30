@@ -943,39 +943,64 @@ export default function POSPage() {
     if (!selectedTransfer || !selectedStore) return;
     try {
       const destWhId = selectedTransfer.warehouse_dest_id || selectedStore.bodega_asociada_id || selectedStore.id;
+      const origWhId = selectedTransfer.warehouse_orig_id || null;
+      const useBarcodeRecon = scannedReconBarcodes.length > 0;
+
+      const acceptedBarcodesAll: string[] = [];
+      const rejectedBarcodesAll: string[] = [];
+
+      const itemResults = (selectedTransfer.items || []).map((item: any) => {
+        const itemBarcodes: string[] = Array.isArray(item.barcodes) ? item.barcodes : [];
+        if (useBarcodeRecon && itemBarcodes.length > 0) {
+          const acc = itemBarcodes.filter((b) => scannedReconBarcodes.includes(b));
+          const rej = itemBarcodes.filter((b) => !scannedReconBarcodes.includes(b));
+          acceptedBarcodesAll.push(...acc);
+          rejectedBarcodesAll.push(...rej);
+          return { item, acceptedQty: acc.length, acceptedBarcodes: acc, rejectedBarcodes: rej };
+        }
+        acceptedBarcodesAll.push(...itemBarcodes);
+        return { item, acceptedQty: Number(item.cantidad || 0), acceptedBarcodes: itemBarcodes, rejectedBarcodes: [] as string[] };
+      });
+
+      const finalEstado = rejectedBarcodesAll.length > 0 ? 'Recibido Parcial' : 'Recibido';
 
       // 1. Update transfer status
       await supabase.from('finished_goods_transfers')
-        .update({ estado: 'Recibido', observaciones: `Recibido por POS. Conciliadas ${scannedReconBarcodes.length} prendas.` })
+        .update({
+          estado: finalEstado,
+          observaciones: `Recibido por POS. Aceptadas: ${acceptedBarcodesAll.length}${rejectedBarcodesAll.length > 0 ? ` | Rechazadas/No recibidas: ${rejectedBarcodesAll.length}` : ''}.`
+        })
         .eq('id', selectedTransfer.id);
-        
-      // 2. Insert items into store_inventory
-      const ops = (selectedTransfer.items || []).map(async (item: any) => {
-         const { data: existing } = await supabase.from('store_inventory')
-           .select('id, cantidad_disponible')
-           .eq('store_id', selectedStore.id)
-           .eq('product_id', item.product_id)
-           .eq('size_id', item.size_id)
-           .eq('color_id', item.color_id || '00000000-0000-0000-0000-000000000000')
-           .limit(1);
-           
-         if (existing && existing.length > 0) {
-           await supabase.from('store_inventory').update({ cantidad_disponible: Number(existing[0].cantidad_disponible || 0) + Number(item.cantidad || 0) }).eq('id', existing[0].id);
-         } else {
-           await supabase.from('store_inventory').insert([{
-             store_id: selectedStore.id,
-             product_id: item.product_id,
-             size_id: item.size_id,
-             color_id: item.color_id,
-             cantidad_disponible: item.cantidad
-           }]);
-         }
+
+      // 2. Insert ONLY acceptedQty into store_inventory
+      const ops = itemResults.map(async ({ item, acceptedQty }: any) => {
+        if (acceptedQty <= 0) return;
+        const { data: existing } = await supabase.from('store_inventory')
+          .select('id, cantidad_disponible')
+          .eq('store_id', selectedStore.id)
+          .eq('product_id', item.product_id)
+          .eq('size_id', item.size_id)
+          .eq('color_id', item.color_id || '00000000-0000-0000-0000-000000000000')
+          .limit(1);
+
+        if (existing && existing.length > 0) {
+          await supabase.from('store_inventory').update({ cantidad_disponible: Number(existing[0].cantidad_disponible || 0) + acceptedQty }).eq('id', existing[0].id);
+        } else {
+          await supabase.from('store_inventory').insert([{
+            store_id: selectedStore.id,
+            product_id: item.product_id,
+            size_id: item.size_id,
+            color_id: item.color_id,
+            cantidad_disponible: acceptedQty
+          }]);
+        }
       });
       await Promise.all(ops);
 
-      // 3. Update finished_goods_stock in destination warehouse & write to finished_goods_kardex
+      // 3. Update finished_goods_stock in destination warehouse & write to finished_goods_kardex ONLY for acceptedQty
       if (destWhId) {
-        for (const item of (selectedTransfer.items || [])) {
+        for (const { item, acceptedQty } of itemResults) {
+          if (acceptedQty <= 0) continue;
           let destQuery = supabase
             .from('finished_goods_stock')
             .select('*')
@@ -991,7 +1016,7 @@ export default function POSPage() {
           if (destStock?.[0]) {
             await supabase
               .from('finished_goods_stock')
-              .update({ cantidad_disponible: currentDestQty + Number(item.cantidad) })
+              .update({ cantidad_disponible: currentDestQty + acceptedQty })
               .eq('id', destStock[0].id);
           } else {
             await supabase
@@ -1001,7 +1026,7 @@ export default function POSPage() {
                 product_id: item.product_id,
                 color_id: item.color_id || null,
                 size_id: item.size_id,
-                cantidad_disponible: Number(item.cantidad)
+                cantidad_disponible: acceptedQty
               });
           }
 
@@ -1011,9 +1036,9 @@ export default function POSPage() {
             color_id: item.color_id || null,
             size_id: item.size_id,
             tipo_movimiento: 'Transferencia (Entrada)',
-            cantidad: Number(item.cantidad),
+            cantidad: acceptedQty,
             saldo_anterior: currentDestQty,
-            saldo_nuevo: currentDestQty + Number(item.cantidad),
+            saldo_nuevo: currentDestQty + acceptedQty,
             warehouse_orig_id: selectedTransfer.warehouse_orig_id,
             warehouse_dest_id: destWhId,
             documento_origen: `Transferencia #${selectedTransfer.consecutive || selectedTransfer.id?.slice(0, 6)}`,
@@ -1023,43 +1048,51 @@ export default function POSPage() {
         }
       }
 
-      // 4. Update individual_garments location & status to destination warehouse
-      const allBarcodesToUpdate = new Set<string>([...scannedReconBarcodes]);
-      (selectedTransfer.items || []).forEach((it: any) => {
-        if (it.barcodes && Array.isArray(it.barcodes)) {
-          it.barcodes.forEach((b: string) => allBarcodesToUpdate.add(b));
-        }
-      });
-
-      if (allBarcodesToUpdate.size > 0 && destWhId) {
+      // 4. Update individual_garments: ONLY accepted barcodes go to destination; rejected barcodes return to origin (or marked Rechazada)
+      if (acceptedBarcodesAll.length > 0 && destWhId) {
         await supabase
           .from('individual_garments')
           .update({
             warehouse_id: destWhId,
+            store_id: selectedStore.id,
             status: 'Aprobada'
           })
-          .in('barcode', Array.from(allBarcodesToUpdate));
-      } else if (destWhId) {
-        for (const item of (selectedTransfer.items || [])) {
+          .in('barcode', acceptedBarcodesAll);
+      } else if (!useBarcodeRecon && destWhId) {
+        for (const { item, acceptedQty } of itemResults) {
+          if (acceptedQty <= 0) continue;
           const { data: transitGarms } = await supabase
             .from('individual_garments')
             .select('id')
             .eq('status', 'en_transito')
-            .limit(Number(item.cantidad));
+            .limit(acceptedQty);
 
           if (transitGarms && transitGarms.length > 0) {
             await supabase
               .from('individual_garments')
               .update({
                 warehouse_id: destWhId,
+                store_id: selectedStore.id,
                 status: 'Aprobada'
               })
               .in('id', transitGarms.map(g => g.id));
           }
         }
       }
-      
-      alert('✓ Traslado recibido, conciliado e ingresado al stock de la bodega exitosamente.');
+
+      if (rejectedBarcodesAll.length > 0) {
+        await supabase
+          .from('individual_garments')
+          .update({
+            warehouse_id: origWhId,
+            store_id: null,
+            status: origWhId ? 'Aprobada' : 'Rechazada',
+            notes: `Rechazada en traslado #${selectedTransfer.consecutive || selectedTransfer.id?.slice(0, 6)}`
+          })
+          .in('barcode', rejectedBarcodesAll);
+      }
+
+      alert(`✓ Traslado procesado (${finalEstado}). Aceptadas: ${acceptedBarcodesAll.length}, Rechazadas: ${rejectedBarcodesAll.length}.`);
       setSelectedTransfer(null);
       setScannedReconBarcodes([]);
       fetchPendingTransfers();
@@ -1078,7 +1111,24 @@ export default function POSPage() {
       await supabase.from('finished_goods_transfers')
         .update({ estado: 'Rechazado', observaciones: reason })
         .eq('id', selectedTransfer.id);
-      alert('Traslado rechazado.');
+
+      const allRejectedBarcodes: string[] = [];
+      (selectedTransfer.items || []).forEach((it: any) => {
+        if (Array.isArray(it.barcodes)) allRejectedBarcodes.push(...it.barcodes);
+      });
+      if (allRejectedBarcodes.length > 0) {
+        await supabase
+          .from('individual_garments')
+          .update({
+            warehouse_id: selectedTransfer.warehouse_orig_id || null,
+            store_id: null,
+            status: selectedTransfer.warehouse_orig_id ? 'Aprobada' : 'Rechazada',
+            notes: `Traslado rechazado: ${reason}`
+          })
+          .in('barcode', allRejectedBarcodes);
+      }
+
+      alert('Traslado rechazado y prendas devueltas a origen sin cargar al punto.');
       setSelectedTransfer(null);
       fetchPendingTransfers();
     } catch (e) {
@@ -3058,6 +3108,19 @@ export default function POSPage() {
     if (!garment) return null;
     const refRaw = (garment.reference_name || '').trim().toLowerCase();
     const cleanRef = refRaw.replace(/\s*premium\s*/gi, '').trim();
+    const wantsPremium = /\bpremium\b/i.test(refRaw);
+    const hasWholeWord = (text: string, word: string) => text.split(/[\s\-_]+/).includes(word);
+    const orderedProducts = wantsPremium
+      ? [...products].sort((a, b) => {
+          const aPrem = /\bpremium\b/i.test(a.nombre_producto || '') ? 1 : 0;
+          const bPrem = /\bpremium\b/i.test(b.nombre_producto || '') ? 1 : 0;
+          return bPrem - aPrem;
+        })
+      : [...products].sort((a, b) => {
+          const aPrem = /\bpremium\b/i.test(a.nombre_producto || '') ? 1 : 0;
+          const bPrem = /\bpremium\b/i.test(b.nombre_producto || '') ? 1 : 0;
+          return aPrem - bPrem;
+        });
 
     // 1. Direct ID match from sewing_orders
     if (garment.sewing_orders?.product_id) {
@@ -3066,7 +3129,7 @@ export default function POSPage() {
     }
 
     // 2. Exact match by reference code or full name
-    let found = products.find(p => {
+    let found = orderedProducts.find(p => {
       const pName = (p.nombre_producto || '').trim().toLowerCase();
       const pCode = (p.codigo_referencia || '').trim().toLowerCase();
       return pName === refRaw || pCode === refRaw;
@@ -3074,7 +3137,7 @@ export default function POSPage() {
     if (found) return found;
 
     // 3. Clean name match (e.g. "Top Lassie Corto" matches "Top Lassie Corto Premium", Ref 21060)
-    found = products.find(p => {
+    found = orderedProducts.find(p => {
       const pName = (p.nombre_producto || '').trim().toLowerCase();
       const pClean = pName.replace(/\s*premium\s*/gi, '').trim();
       const pCat = (p.categories?.categoria || '').trim().toLowerCase();
@@ -3085,22 +3148,22 @@ export default function POSPage() {
     });
     if (found) return found;
 
-    // 4. Keyword / category match
-    found = products.find(p => {
+    // 4. Keyword / category match (whole word to avoid "lia" matching "amelia")
+    found = orderedProducts.find(p => {
       const pName = (p.nombre_producto || '').trim().toLowerCase();
       const pCat = (p.categories?.categoria || '').trim().toLowerCase();
-      const words = cleanRef.split(' ').filter((w: string) => w.length > 3);
-      return words.length > 0 && words.every((w: string) => pName.includes(w) || pCat.includes(w));
+      const words = cleanRef.split(/[\s\-_]+/).filter((w: string) => w.length > 3);
+      return words.length > 0 && words.every((w: string) => hasWholeWord(pName, w) || hasWholeWord(pCat, w));
     });
     if (found) return found;
 
-    // 5. Short keyword / category fallback (e.g. "emy" -> "Body Emy" / "Body Emy Premium")
-    const shortWords = cleanRef.split(' ').filter((w: string) => w.length >= 3);
+    // 5. Short keyword / category fallback (whole word, e.g. "lia" -> "Control-Lia Premium", not "Amelia")
+    const shortWords = cleanRef.split(/[\s\-_]+/).filter((w: string) => w.length >= 3);
     if (shortWords.length > 0) {
-      found = products.find(p => {
+      found = orderedProducts.find(p => {
         const pName = (p.nombre_producto || '').trim().toLowerCase();
         const pCat = (p.categories?.categoria || '').trim().toLowerCase();
-        return shortWords.some((w: string) => pName.includes(w) || pCat.includes(w));
+        return shortWords.some((w: string) => hasWholeWord(pName, w) || hasWholeWord(pCat, w));
       });
     }
 

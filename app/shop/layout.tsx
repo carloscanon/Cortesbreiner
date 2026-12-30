@@ -55,8 +55,8 @@ const SHOP_DOMAINS: NavDomain[] = [
   {
     domain: 'Logística',
     items: [
-      { href: '/shop/picking', label: 'Picking', icon: ClipboardList, badgeKey: 'allocated' },
-      { href: '/shop/packing', label: 'Packing', icon: PackageCheck, badgeKey: 'packing' },
+      { href: '/shop/picking', label: 'Alistamiento', icon: ClipboardList, badgeKey: 'allocated' },
+      { href: '/shop/packing', label: 'Empacado', icon: PackageCheck, badgeKey: 'packing' },
       { href: '/shop/carriers', label: 'Transportadoras', icon: Truck },
       { href: '/shop/shipping', label: 'Despachos', icon: Send, badgeKey: 'readyToShip' },
     ]

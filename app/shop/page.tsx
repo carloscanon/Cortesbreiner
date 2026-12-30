@@ -17,8 +17,8 @@ const OP_STATUS_META: Record<string, { label: string; bg: string; color: string;
   new: { label: 'Nuevo', bg: '#eff6ff', color: '#1d4ed8', dot: '#3b82f6' },
   sourcing: { label: 'En abastecimiento', bg: '#fffbeb', color: '#b45309', dot: '#f59e0b' },
   allocated: { label: 'Asignado', bg: '#eef2ff', color: '#4338ca', dot: '#6366f1' },
-  picking: { label: 'En picking', bg: '#f5f3ff', color: '#6d28d9', dot: '#8b5cf6' },
-  packing: { label: 'En packing', bg: '#fdf2f8', color: '#be185d', dot: '#ec4899' },
+  picking: { label: 'En alistamiento', bg: '#f5f3ff', color: '#6d28d9', dot: '#8b5cf6' },
+  packing: { label: 'En empacado', bg: '#fdf2f8', color: '#be185d', dot: '#ec4899' },
   ready_to_ship: { label: 'Listo despacho', bg: '#f0fdfa', color: '#0f766e', dot: '#14b8a6' },
   shipped: { label: 'Despachado', bg: '#ecfdf5', color: '#047857', dot: '#10b981' },
   delivered: { label: 'Entregado', bg: '#f0fdf4', color: '#15803d', dot: '#22c55e' },
@@ -62,7 +62,7 @@ export default function BrainerShopDashboard() {
     if (background) setRefreshing(true);
     else setLoading(true);
     try {
-      const res = await fetch('/api/shop/health');
+      const res = await fetch('/api/shop/health', { cache: 'no-store' });
       const data = await res.json();
       setHealth(data);
       try {
@@ -77,16 +77,7 @@ export default function BrainerShopDashboard() {
   };
 
   useEffect(() => {
-    let hasCache = false;
-    try {
-      const cached = sessionStorage.getItem(CACHE_KEY);
-      if (cached) {
-        setHealth(JSON.parse(cached));
-        setLoading(false);
-        hasCache = true;
-      }
-    } catch {}
-    loadHealth(hasCache);
+    loadHealth(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -110,8 +101,8 @@ export default function BrainerShopDashboard() {
     { key: 'new', label: 'Nuevos', count: stages.new || 0, color: '#e11d48', bg: '#fff1f2', icon: ShoppingCart, href: '/shop/orders?status=new' },
     { key: 'sourcing', label: 'Abastecimiento', count: stages.sourcing || 0, color: '#0284c7', bg: '#f0f9ff', icon: GitBranch, href: '/shop/orders?status=sourcing' },
     { key: 'allocated', label: 'Asignados', count: stages.allocated || 0, color: '#4f46e5', bg: '#eef2ff', icon: Layers, href: '/shop/orders?status=allocated' },
-    { key: 'picking', label: 'Picking', count: stages.picking || 0, color: '#7c3aed', bg: '#f5f3ff', icon: ClipboardList, href: '/shop/orders?status=picking' },
-    { key: 'packing', label: 'Packing', count: stages.packing || 0, color: '#d97706', bg: '#fffbeb', icon: PackageCheck, href: '/shop/orders?status=packing' },
+    { key: 'picking', label: 'Alistamiento', count: stages.picking || 0, color: '#7c3aed', bg: '#f5f3ff', icon: ClipboardList, href: '/shop/orders?status=picking' },
+    { key: 'packing', label: 'Empacado', count: stages.packing || 0, color: '#d97706', bg: '#fffbeb', icon: PackageCheck, href: '/shop/orders?status=packing' },
     { key: 'ready_to_ship', label: 'Listo Despacho', count: stages.ready_to_ship || 0, color: '#0d9488', bg: '#f0fdfa', icon: ShieldCheck, href: '/shop/orders?status=ready_to_ship' },
     { key: 'shipped', label: 'Despachados', count: stages.shipped || 0, color: '#16a34a', bg: '#f0fdf4', icon: Send, href: '/shop/orders?status=shipped' },
   ];
@@ -354,7 +345,7 @@ export default function BrainerShopDashboard() {
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '0.4rem' }}>
                 <div>
-                  <div style={{ fontSize: loading ? '1.1rem' : '1.45rem', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
+                  <div style={{ fontSize: loading ? '1.25rem' : (String(c.value).length > 10 ? '1.65rem' : '2.15rem'), fontWeight: '950', color: '#0f172a', lineHeight: 1.05, letterSpacing: '-0.025em', fontVariantNumeric: 'tabular-nums' }}>
                     {loading ? '—' : c.value}
                   </div>
                   {c.delta !== null && (

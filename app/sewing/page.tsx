@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { syncOrderMovements } from '@/lib/inventory-sync';
 import { useAuth } from '@/hooks/useAuth';
 import BrainerHeroBanner, { useBrainer2 } from '@/components/BrainerHeroBanner';
+import SewingDashboard from '@/components/sewing/SewingDashboard';
 import {
   Truck, Factory, CheckCircle, Clock, Search,
   Loader2, Package, ArrowRight, ArrowLeft, Plus, X,
@@ -1952,6 +1953,13 @@ export default function SewingPage() {
         </div>
       )}
 
+      {/* ── Dashboard de Confección al Inicio ── */}
+      <SewingDashboard
+        sewingOrders={sewingOrders}
+        workshops={workshops}
+        cortadasCount={totalCortadasCount}
+      />
+
       {/* ── KPI Row ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.25rem' }}>
         {[
@@ -2805,6 +2813,57 @@ export default function SewingPage() {
                       <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
                         Asignación de Talleres por Categoría y Talla
                       </label>
+                      {/* Barra de Asignación Rápida de Taller */}
+                      <div style={{ marginBottom: '0.75rem', padding: '0.75rem 0.9rem', borderRadius: '12px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                          <span style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0f172a' }}>
+                            ⚡ Asignar taller a toda la matriz (1 clic):
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setRowWorkshops({})}
+                            style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', background: 'white', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.2rem 0.55rem', cursor: 'pointer' }}
+                          >
+                            Limpiar todos
+                          </button>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                          {workshops.map((w) => (
+                            <button
+                              key={w.id}
+                              type="button"
+                              onClick={() => {
+                                const next: Record<string, string> = {};
+                                uniqueSizes.forEach((sz) => {
+                                  categoryAssignmentEntries.forEach(([catId, cat]) => {
+                                    if (Number(cat.sizes?.[sz] || 0) > 0) {
+                                      next[`${catId}_${sz}`] = String(w.id);
+                                    }
+                                  });
+                                });
+                                setRowWorkshops(next);
+                              }}
+                              style={{
+                                padding: '0.35rem 0.7rem',
+                                borderRadius: '8px',
+                                border: '1px solid #cbd5e1',
+                                backgroundColor: 'white',
+                                color: '#0f172a',
+                                fontSize: '0.74rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.3rem',
+                                boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                              }}
+                            >
+                              <span>🏭 {w.nombre_taller}</span>
+                              {w.responsable && <span style={{ fontSize: '0.66rem', color: '#64748b', fontWeight: 500 }}>({w.responsable})</span>}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <div style={{ overflowX: 'auto', backgroundColor: 'white', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '0.5rem' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
                           <thead>
@@ -2862,10 +2921,16 @@ export default function SewingPage() {
                                           value={rowWorkshops[cellKey] || ''}
                                           onChange={e => setRowWorkshops(prev => ({ ...prev, [cellKey]: e.target.value }))}
                                           style={{
-                                            padding: '0.3rem 0.5rem', borderRadius: '6px', border: '1.5px solid #cbd5e1',
-                                            fontSize: '0.72rem', backgroundColor: 'white', width: '100%', minWidth: '130px',
-                                            borderColor: rowWorkshops[cellKey] ? '#22c55e' : '#cbd5e1',
-                                            boxShadow: rowWorkshops[cellKey] ? '0 0 0 1px #22c55e' : 'none'
+                                            padding: '0.4rem 0.6rem',
+                                            borderRadius: '8px',
+                                            border: `1.5px solid ${rowWorkshops[cellKey] ? '#10b981' : '#cbd5e1'}`,
+                                            fontSize: '0.75rem',
+                                            fontWeight: rowWorkshops[cellKey] ? 700 : 500,
+                                            color: rowWorkshops[cellKey] ? '#065f46' : '#475569',
+                                            backgroundColor: rowWorkshops[cellKey] ? '#ecfdf5' : '#ffffff',
+                                            width: '100%',
+                                            minWidth: '150px',
+                                            cursor: 'pointer'
                                           }}
                                         >
                                           <option value="">Seleccionar Taller...</option>

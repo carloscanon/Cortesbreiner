@@ -25,9 +25,19 @@ export async function POST(
 
     const { data: garment } = await supabaseAdmin
       .from('individual_garments')
-      .select('id, barcode, reference_name, color_name, size_code, status')
+      .select('id, barcode, reference_name, color_name, size_code, status, warehouse_id, store_id')
       .eq('barcode', String(barcode).trim())
       .maybeSingle();
+
+    let garmentWarehouseName: string | null = null;
+    if (garment?.warehouse_id) {
+      const { data: wh } = await supabaseAdmin
+        .from('warehouses')
+        .select('nombre_bodega')
+        .eq('id', garment.warehouse_id)
+        .maybeSingle();
+      garmentWarehouseName = wh?.nombre_bodega || garment.warehouse_id;
+    }
 
     let { data: session } = await supabaseAdmin
       .from('shop_packing_sessions')
@@ -63,7 +73,11 @@ export async function POST(
       return NextResponse.json({ ok: false, error: errorReason, sessionId: session.id }, { status: 400 });
     }
 
-    return NextResponse.json({ ok: true, sessionId: session.id, garment });
+    return NextResponse.json({
+      ok: true,
+      sessionId: session.id,
+      garment: { ...garment, warehouse_name: garmentWarehouseName }
+    });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err.message || 'Error en escaneo' }, { status: 500 });
   }

@@ -1511,6 +1511,41 @@ export default function FinishedGoodsWMSControlTower() {
                     >
                       <Eye size={14} /> Inspeccionar Contenido
                     </button>
+                    <button
+                      type="button"
+                      title="Eliminar bodega y todas sus prendas"
+                      onClick={async () => {
+                        const ok = window.confirm(
+                          `⚠️ ACCIÓN IRREVERSIBLE:\n\n¿Eliminar la bodega "${w.nombre_bodega}" junto con TODAS sus ${whUnits.toLocaleString('es-CO')} prendas registradas?`
+                        );
+                        if (!ok) return;
+                        try {
+                          const res = await fetch('/api/super-admin/warehouses', {
+                            method: 'DELETE',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ warehouseId: w.id }),
+                          });
+                          const data = await res.json();
+                          if (!data.ok) throw new Error(data.error || 'No se pudo eliminar la bodega');
+                          setWarehouses((prev: any[]) => prev.filter((item) => item.id !== w.id));
+                          alert(`✓ Bodega "${w.nombre_bodega}" eliminada junto con ${data.deletedGarments} prendas.`);
+                        } catch (err: any) {
+                          alert('Error eliminando bodega: ' + err.message);
+                        }
+                      }}
+                      style={{
+                        backgroundColor: '#fee2e2',
+                        color: '#b91c1c',
+                        border: '1px solid #fecaca',
+                        borderRadius: '10px',
+                        padding: '0.5rem 0.75rem',
+                        fontSize: '0.75rem',
+                        fontWeight: '900',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🗑️ Eliminar
+                    </button>
                     <span style={{
                       display: 'inline-flex',
                       alignItems: 'center',

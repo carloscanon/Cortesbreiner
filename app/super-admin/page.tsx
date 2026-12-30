@@ -24,11 +24,56 @@ type SuperAdminTab =
   | 'infraestructura' 
   | 'tickets' 
   | 'ia_asistente' 
-  | 'reportes';
+  | 'reportes'
+  | 'bodegas_inventario';
 
 export default function SuperAdminPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<SuperAdminTab>('dashboard_ejecutivo');
+  const [warehousesList, setWarehousesList] = useState<Array<{ id: string; name: string; garment_count: number }>>([]);
+  const [loadingWarehouses, setLoadingWarehouses] = useState(false);
+  const [deletingWarehouseId, setDeletingWarehouseId] = useState<string | null>(null);
+
+  const loadWarehouses = async () => {
+    setLoadingWarehouses(true);
+    try {
+      const res = await fetch('/api/super-admin/warehouses');
+      const data = await res.json();
+      if (data.ok) setWarehousesList(data.warehouses || []);
+    } finally {
+      setLoadingWarehouses(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'bodegas_inventario') {
+      loadWarehouses();
+    }
+  }, [activeTab]);
+
+  const handleDeleteWarehouse = async (w: { id: string; name: string; garment_count: number }) => {
+    const confirmed = window.confirm(
+      `⚠️ ACCIÓN IRREVERSIBLE:\n\n¿Seguro que deseas eliminar la bodega "${w.name}" y TODAS sus ${w.garment_count.toLocaleString('es-CO')} prendas registradas en inventario?`
+    );
+    if (!confirmed) return;
+
+    setDeletingWarehouseId(w.id);
+    try {
+      const res = await fetch('/api/super-admin/warehouses', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ warehouseId: w.id }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'No se pudo eliminar la bodega');
+      alert(`✓ Bodega "${w.name}" eliminada junto con ${data.deletedGarments} prendas.`);
+      await loadWarehouses();
+    } catch (err: any) {
+      alert('Error: ' + err.message);
+    } finally {
+      setDeletingWarehouseId(null);
+    }
+  };
 
   // Verify superuser access
   const roleName = profile?.roles?.name?.toLowerCase() || '';
@@ -588,6 +633,7 @@ export default function SuperAdminPage() {
           { key: 'centro_consumo', label: 'Centro de Consumo', icon: '⚡' },
           { key: 'auditoria_global', label: 'Auditoría Global', icon: '🛡️' },
           { key: 'infraestructura', label: 'Infraestructura', icon: '🖥️' },
+          { key: 'bodegas_inventario', label: 'Bodegas y Prendas', icon: '🏭' },
           { key: 'tickets', label: 'Soporte & Tickets', icon: '🎫' },
           { key: 'ia_asistente', label: 'Asistente IA', icon: '🤖' },
           { key: 'reportes', label: 'Reportes Ejecutivos', icon: '📑' }
@@ -1167,6 +1213,50 @@ export default function SuperAdminPage() {
           <div style={{ display: 'flex', gap: '1rem' }}>
             <button onClick={() => alert('Exportando consolidado a Excel...')} style={{ backgroundColor: '#059669', color: 'white', border: 'none', padding: '0.65rem 1.25rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>📊 Exportar Consumo Excel</button>
             <button onClick={() => alert('Generando informe PDF...')} style={{ backgroundColor: '#dc2626', color: 'white', border: 'none', padding: '0.65rem 1.25rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>📄 Exportar Auditoría PDF</button>
+          </div>
+        </div>
+      )}
+
+      {/* ── 11. BODEGAS E INVENTARIO ── */}
+      {activeTab === 'bodegas_inventario' && (
+        <div style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '1.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0f172a', margin: 0 }}>🏭 Gestión de Bodegas y Prendas (Superadministrador)</h3>
+              <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '0.25rem 0 0 0' }}>
+                Elimina bodegas obsoletas junto con todas las prendas asociadas en inventario (`individual_garments`).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadWarehouses}
+              disabled={loadingWarehouses}
+              style={{ backgroundColor: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', padding: '0.5rem 0.9rem', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}
+            >
+              {loadingWarehouses ? 'Cargando...' : '🔄 Actualizar'}
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+            {warehousesList.map((w) => (
+              <div key={w.id} style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', backgroundColor: '#f8fafc', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.75rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>{w.name}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#64748b', fontFamily: 'monospace', marginTop: '0.2rem' }}>{w.id}</div>
+                  <div style={{ marginTop: '0.5rem', fontSize: '0.8rem', fontWeight: 700, color: '#334155' }}>
+                    Prendas registradas: <span style={{ color: '#4f46e5' }}>{w.garment_count.toLocaleString('es-CO')}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={deletingWarehouseId === w.id}
+                  onClick={() => handleDeleteWarehouse(w)}
+                  style={{ width: '100%', backgroundColor: '#dc2626', color: 'white', border: 'none', padding: '0.55rem 0.85rem', borderRadius: '8px', fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', opacity: deletingWarehouseId === w.id ? 0.6 : 1 }}
+                >
+                  {deletingWarehouseId === w.id ? 'Eliminando...' : '🗑️ Eliminar Bodega y Prendas'}
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       )}

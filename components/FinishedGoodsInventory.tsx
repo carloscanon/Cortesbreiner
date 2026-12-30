@@ -3897,6 +3897,44 @@ export default function FinishedGoodsInventory() {
                           >
                             <Eye size={12} /> Ver Contenido (20 en 20)
                           </button>
+                          <button
+                            type="button"
+                            title={`Eliminar bodega ${w.nombre_bodega} y todas sus prendas`}
+                            onClick={async () => {
+                              const ok = window.confirm(
+                                `⚠️ ACCIÓN IRREVERSIBLE:\n\n¿Eliminar la bodega "${w.nombre_bodega}" junto con TODAS sus ${qty.toLocaleString()} prendas registradas?`
+                              );
+                              if (!ok) return;
+                              try {
+                                const res = await fetch('/api/super-admin/warehouses', {
+                                  method: 'DELETE',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ warehouseId: w.id }),
+                                });
+                                const data = await res.json();
+                                if (!data.ok) throw new Error(data.error || 'No se pudo eliminar la bodega');
+                                setWarehouses((prev: any[]) => prev.filter((item) => item.id !== w.id));
+                                alert(`✓ Bodega "${w.nombre_bodega}" eliminada junto con ${data.deletedGarments} prendas.`);
+                              } catch (err: any) {
+                                alert('Error eliminando bodega: ' + err.message);
+                              }
+                            }}
+                            style={{
+                              padding: '0.25rem 0.6rem',
+                              fontSize: '0.72rem',
+                              fontWeight: '900',
+                              backgroundColor: '#fee2e2',
+                              color: '#b91c1c',
+                              border: '1px solid #fecaca',
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.25rem'
+                            }}
+                          >
+                            🗑️ Eliminar
+                          </button>
                         </div>
                       </div>
                       <div style={{ width: '100%', height: '8px', backgroundColor: '#f1f5f9', borderRadius: '4px', overflow: 'hidden' }}>
@@ -4484,9 +4522,46 @@ export default function FinishedGoodsInventory() {
                       <span style={{ fontSize: '0.72rem', fontWeight: '800', color: hasStock ? '#80082E' : '#64748b', display: 'block' }}>{w.nombre_bodega}</span>
                       <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>{w.ciudad || 'Colombia'}</span>
                     </div>
-                    <span style={{ fontSize: '0.95rem', fontWeight: '950', color: hasStock ? '#10b981' : '#94a3b8' }}>
-                      {qty.toLocaleString('es-CO')}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.95rem', fontWeight: '950', color: hasStock ? '#10b981' : '#94a3b8' }}>
+                        {qty.toLocaleString('es-CO')}
+                      </span>
+                      <button
+                        type="button"
+                        title={`Eliminar bodega ${w.nombre_bodega} y todas sus prendas`}
+                        onClick={async () => {
+                          const ok = window.confirm(
+                            `⚠️ ACCIÓN IRREVERSIBLE:\n\n¿Eliminar la bodega "${w.nombre_bodega}" junto con TODAS sus prendas registradas en inventario?`
+                          );
+                          if (!ok) return;
+                          try {
+                            const res = await fetch('/api/super-admin/warehouses', {
+                              method: 'DELETE',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ warehouseId: w.id }),
+                            });
+                            const data = await res.json();
+                            if (!data.ok) throw new Error(data.error || 'No se pudo eliminar la bodega');
+                            setWarehouses((prev: any[]) => prev.filter((item) => item.id !== w.id));
+                            alert(`✓ Bodega "${w.nombre_bodega}" eliminada junto con ${data.deletedGarments} prendas.`);
+                          } catch (err: any) {
+                            alert('Error eliminando bodega: ' + err.message);
+                          }
+                        }}
+                        style={{
+                          backgroundColor: '#fee2e2',
+                          color: '#b91c1c',
+                          border: '1px solid #fecaca',
+                          borderRadius: '6px',
+                          padding: '0.2rem 0.45rem',
+                          fontSize: '0.72rem',
+                          fontWeight: '900',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🗑️
+                      </button>
+                    </div>
                   </div>
                 );
               })}

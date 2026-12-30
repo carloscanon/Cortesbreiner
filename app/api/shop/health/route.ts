@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -159,7 +162,7 @@ export async function GET() {
       connection: conn || null,
       lastOrderSyncedAt,
       recentErrors,
-      recentOrders: orders.slice(0, 8).map(o => ({
+      recentOrders: orders.slice(0, 50).map(o => ({
         id: o.id,
         order_number: o.order_number,
         customer_name:
