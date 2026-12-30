@@ -2738,24 +2738,6 @@ export default function POSPage() {
           let { data: localGarms } = await gQuery.limit(remainingQtyToDeduct);
           let matchedGarments = localGarms || [];
 
-          if (matchedGarments.length < remainingQtyToDeduct && refName) {
-            let gRefQuery = supabase.from('individual_garments')
-              .select('id, barcode')
-              .in('status', ['Aprobada', 'Terminada', 'En Inventario', 'Recibido']);
-            if (whId) {
-              gRefQuery = gRefQuery.or(`warehouse_id.eq.${whId},store_id.eq.${store.id}`);
-            } else {
-              gRefQuery = gRefQuery.eq('store_id', store.id);
-            }
-            if (sizeCode) gRefQuery = gRefQuery.eq('size_code', sizeCode);
-            gRefQuery = gRefQuery.or(`reference_name.eq.${refName},reference_name.ilike.%${refName}%`);
-            const { data: refGarms } = await gRefQuery.limit(remainingQtyToDeduct - matchedGarments.length);
-            if (refGarms && refGarms.length > 0) {
-              const existingIds = new Set(matchedGarments.map(g => g.id));
-              refGarms.forEach(g => { if (!existingIds.has(g.id)) matchedGarments.push(g); });
-            }
-          }
-
           if (matchedGarments.length > 0) {
             const ids = matchedGarments.map(g => g.id);
             await supabase.from('individual_garments')
