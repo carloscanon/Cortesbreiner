@@ -7,7 +7,8 @@ import {
   LayoutDashboard, BookOpen, FileText, ListTree, Users, Building2,
   Landmark, Receipt, Percent, FileSpreadsheet, Package, Cpu,
   Wallet, Target, BarChart3, Lock, Download, Settings, Plus,
-  CheckCircle2, AlertCircle, RefreshCw, Sparkles, Search, Trash2, Calendar
+  CheckCircle2, AlertCircle, RefreshCw, Sparkles, Search, Trash2, Calendar,
+  FilePlus2, ShoppingCart, ArrowDownLeft, ArrowUpRight, FileEdit, SlidersHorizontal, Copy, ChevronRight
 } from 'lucide-react';
 import { calculateDianDV } from '@/lib/accounting/nit-utils';
 import AlegraIndividualInvoice from '@/components/accounting/AlegraIndividualInvoice';
@@ -15,7 +16,7 @@ import AccountingSubmoduleView from '@/components/accounting/AccountingSubmodule
 import DianCalendar2027 from '@/components/accounting/DianCalendar2027';
 
 type NavKey =
-  | 'dashboard' | 'general' | 'vouchers' | 'voucher_types' | 'puc' | 'receivables'
+  | 'dashboard' | 'general' | 'voucher_types' | 'puc' | 'receivables'
   | 'payables' | 'treasury' | 'einvoicing' | 'taxes' | 'tax_calendar' | 'exogenous'
   | 'inventory_costs' | 'assets' | 'payroll' | 'budgets'
   | 'financial_statements' | 'closures' | 'reports' | 'settings';
@@ -23,7 +24,6 @@ type NavKey =
 const NAV_ITEMS: { key: NavKey; label: string; icon: React.ElementType }[] = [
   { key: 'dashboard', label: 'Resumen financiero', icon: LayoutDashboard },
   { key: 'general', label: 'Contabilidad general', icon: BookOpen },
-  { key: 'vouchers', label: 'Comprobantes', icon: FileText },
   { key: 'voucher_types', label: 'Comprobantes PUC', icon: BookOpen },
   { key: 'puc', label: 'Plan de cuentas (PUC)', icon: ListTree },
   { key: 'receivables', label: 'Cartera (CxC)', icon: Users },
@@ -121,6 +121,7 @@ export default function BrainerAccountingPage() {
   const [pucAccounts, setPucAccounts] = useState<PucAccount[]>([]);
   const [trialBalance, setTrialBalance] = useState<TrialRow[]>([]);
   const [vouchers, setVouchers] = useState<VoucherItem[]>([]);
+  const [voucherCardSearch, setVoucherCardSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pucSearch, setPucSearch] = useState('');
@@ -548,257 +549,6 @@ export default function BrainerAccountingPage() {
             </div>
           )}
 
-          {activeNav === 'vouchers' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div style={{ ...cardStyle, padding: '18px 20px', background: 'linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%)', border: '1px solid #c7d2fe' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
-                  <div>
-                    <h2 style={{ fontSize: '15px', fontWeight: 800, color: '#1e1b4b' }}>⚡ Registro Guiado de Comprobantes (PUC Colombia + NIIF)</h2>
-                    <p style={{ fontSize: '12px', color: '#4338ca', marginTop: '2px' }}>
-                      Elige el tipo de comprobante para abrir el asistente con cuentas sugeridas, cálculo de impuestos y semáforo de cuadre.
-                    </p>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {Object.values(VOUCHER_TYPE_PARAMS).map((vt) => (
-                    <button
-                      key={vt.code}
-                      type="button"
-                      onClick={async () => {
-                        if (!selectedCompanyId) return;
-                        const [tpRes, dtRes, perRes] = await Promise.all([
-                          fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=third_parties`).then((r) => r.json()).catch(() => ({ items: [] })),
-                          fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=document_types`).then((r) => r.json()).catch(() => ({ items: [] })),
-                          fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=periods`).then((r) => r.json()).catch(() => ({ items: [] })),
-                        ]);
-                        const openPeriod = (perRes.items || []).find((p: any) => p.status === 'open') || (perRes.items || [])[0];
-                        setGuidedMeta({
-                          periodId: openPeriod?.id || '',
-                          thirdParties: tpRes.items || [],
-                          documentTypes: dtRes.items || [],
-                          initialCode: vt.code,
-                        });
-                        setShowGuidedModal(true);
-                      }}
-                      style={{ backgroundColor: '#ffffff', color: '#312e81', border: '1px solid #a5b4fc', borderRadius: '8px', padding: '7px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}
-                    >
-                      + {vt.code} · {vt.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ ...cardStyle, padding: '20px' }}>
-                <h2 style={{ fontSize: '16px', fontWeight: 700 }}>Nuevo Comprobante Contable (Partida Doble)</h2>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginTop: '14px' }}>
-                  <div>
-                    <label style={labelStyle}>Fecha Contable</label>
-                    <input type="date" value={voucherDate} onChange={(e) => setVoucherDate(e.target.value)} style={inputStyle} />
-                  </div>
-                  <div style={{ gridColumn: 'span 2' }}>
-                    <label style={labelStyle}>Concepto / Descripción</label>
-                    <input
-                      type="text"
-                      placeholder="Ej: Causación factura de venta o compra"
-                      value={voucherConcept}
-                      onChange={(e) => setVoucherConcept(e.target.value)}
-                      style={inputStyle}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ marginTop: '16px', overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-                        <th style={{ padding: '8px 10px' }}>Cuenta PUC</th>
-                        <th style={{ padding: '8px 10px' }}>Detalle</th>
-                        <th style={{ padding: '8px 10px', width: '140px' }}>Débito</th>
-                        <th style={{ padding: '8px 10px', width: '140px' }}>Crédito</th>
-                        <th style={{ padding: '8px 10px', width: '48px' }}></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {voucherLines.map((line, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '6px 8px' }}>
-                            <select
-                              value={line.account_id}
-                              onChange={(e) => {
-                                const next = [...voucherLines];
-                                next[idx].account_id = e.target.value;
-                                setVoucherLines(next);
-                              }}
-                              style={inputStyle}
-                            >
-                              <option value="">Seleccionar cuenta...</option>
-                              {movementAccounts.map((a) => (
-                                <option key={a.id} value={a.id}>
-                                  {a.code} — {a.name}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td style={{ padding: '6px 8px' }}>
-                            <input
-                              type="text"
-                              value={line.description}
-                              onChange={(e) => {
-                                const next = [...voucherLines];
-                                next[idx].description = e.target.value;
-                                setVoucherLines(next);
-                              }}
-                              style={inputStyle}
-                            />
-                          </td>
-                          <td style={{ padding: '6px 8px' }}>
-                            <input
-                              type="number"
-                              min={0}
-                              value={line.debit}
-                              onChange={(e) => {
-                                const next = [...voucherLines];
-                                next[idx].debit = Number(e.target.value);
-                                setVoucherLines(next);
-                              }}
-                              style={inputStyle}
-                            />
-                          </td>
-                          <td style={{ padding: '6px 8px' }}>
-                            <input
-                              type="number"
-                              min={0}
-                              value={line.credit}
-                              onChange={(e) => {
-                                const next = [...voucherLines];
-                                next[idx].credit = Number(e.target.value);
-                                setVoucherLines(next);
-                              }}
-                              style={inputStyle}
-                            />
-                          </td>
-                          <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                            {voucherLines.length > 2 && (
-                              <button
-                                type="button"
-                                onClick={() => setVoucherLines(voucherLines.filter((_, i) => i !== idx))}
-                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444' }}
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setVoucherLines([...voucherLines, { account_id: '', description: '', debit: 0, credit: 0 }])}
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    + Agregar línea
-                  </button>
-                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: Math.abs(sumDebit - sumCredit) < 0.01 && sumDebit > 0 ? '#059669' : '#dc2626' }}>
-                    Débitos: ${sumDebit.toLocaleString('es-CO')} | Créditos: ${sumCredit.toLocaleString('es-CO')}
-                  </div>
-                </div>
-              </div>
-
-              <div style={cardStyle}>
-                <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Historial de Comprobantes</h3>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!selectedCompanyId) return;
-                      const [tpRes, dtRes, perRes] = await Promise.all([
-                        fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=third_parties`).then((r) => r.json()).catch(() => ({ items: [] })),
-                        fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=document_types`).then((r) => r.json()).catch(() => ({ items: [] })),
-                        fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=periods`).then((r) => r.json()).catch(() => ({ items: [] })),
-                      ]);
-                      const openPeriod = (perRes.items || []).find((p: any) => p.status === 'open') || (perRes.items || [])[0];
-                      setGuidedMeta({
-                        periodId: openPeriod?.id || '',
-                        thirdParties: tpRes.items || [],
-                        documentTypes: dtRes.items || [],
-                      });
-                      setShowGuidedModal(true);
-                    }}
-                    style={{ backgroundColor: '#4f46e5', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    + Nuevo Comprobante Guiado (PUC)
-                  </button>
-                </div>
-                {showGuidedModal && selectedCompanyId && (
-                  <GuidedVoucherModal
-                    companyId={selectedCompanyId}
-                    periodId={guidedMeta.periodId}
-                    accounts={pucAccounts}
-                    thirdParties={guidedMeta.thirdParties}
-                    documentTypes={guidedMeta.documentTypes}
-                    initialVoucherCode={guidedMeta.initialCode || 'FV'}
-                    onClose={() => setShowGuidedModal(false)}
-                    onSuccess={() => {
-                      setShowGuidedModal(false);
-                      fetch(`/api/accounting/vouchers?company_id=${selectedCompanyId}`)
-                        .then((r) => r.json())
-                        .then((d) => setVouchers(d.vouchers || []));
-                    }}
-                  />
-                )}
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase' }}>
-                        <th style={{ padding: '10px 16px' }}>Número</th>
-                        <th style={{ padding: '10px 16px' }}>Fecha</th>
-                        <th style={{ padding: '10px 16px' }}>Concepto</th>
-                        <th style={{ padding: '10px 16px', textAlign: 'right' }}>Débito</th>
-                        <th style={{ padding: '10px 16px', textAlign: 'right' }}>Crédito</th>
-                        <th style={{ padding: '10px 16px' }}>Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {vouchers.map((v) => (
-                        <tr key={v.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '10px 16px', fontFamily: 'monospace', fontWeight: 700 }}>{v.voucher_number}</td>
-                          <td style={{ padding: '10px 16px' }}>{v.accounting_date}</td>
-                          <td style={{ padding: '10px 16px' }}>{v.concept}</td>
-                          <td style={{ padding: '10px 16px', textAlign: 'right', fontFamily: 'monospace' }}>
-                            ${Number(v.total_debit).toLocaleString('es-CO')}
-                          </td>
-                          <td style={{ padding: '10px 16px', textAlign: 'right', fontFamily: 'monospace' }}>
-                            ${Number(v.total_credit).toLocaleString('es-CO')}
-                          </td>
-                          <td style={{ padding: '10px 16px', textTransform: 'uppercase', fontSize: '11px', fontWeight: 700 }}>{v.status}</td>
-                        </tr>
-                      ))}
-                      {vouchers.length === 0 && (
-                        <tr>
-                          <td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
-                            No hay comprobantes registrados aún.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
           {activeNav === 'general' && (
             <div style={cardStyle}>
               <div style={{ padding: '18px 20px', borderBottom: '1px solid #e2e8f0' }}>
@@ -977,80 +727,272 @@ export default function BrainerAccountingPage() {
           {activeNav === 'einvoicing' && <AlegraIndividualInvoice />}
           {activeNav === 'tax_calendar' && <DianCalendar2027 companyNit={selectedCompany?.nit} />}
 
-          {activeNav === 'voucher_types' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div style={cardStyle}>
-                <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0' }}>
-                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>Catálogo de Comprobantes Contables (PUC Colombia + NIIF)</h3>
-                  <p style={{ fontSize: '12.5px', color: '#64748b', marginTop: '4px' }}>
-                    Selecciona cualquier comprobante para registrarlo de forma guiada con sus cuentas permitidas y cálculo automático de impuestos.
-                  </p>
-                </div>
-                <div style={{ padding: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
-                  {Object.values(VOUCHER_TYPE_PARAMS).map((vt) => (
-                    <div key={vt.code} style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px', backgroundColor: '#f8fafc', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                          <span style={{ backgroundColor: '#e0e7ff', color: '#3730a3', fontSize: '12px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', fontFamily: 'monospace' }}>
-                            {vt.code}
-                          </span>
-                          <span style={{ fontSize: '11px', color: '#64748b' }}>Siigo: {vt.siigoDocumentType}</span>
-                        </div>
-                        <div style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>{vt.name}</div>
-                        <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>{vt.description}</div>
-                        {vt.blockedPrefixes.length > 0 && (
-                          <div style={{ marginTop: '8px', fontSize: '11px', color: '#b91c1c' }}>
-                            Bloqueadas: {vt.blockedPrefixes.join(', ')}
-                          </div>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!selectedCompanyId) return;
-                          const [tpRes, dtRes, perRes] = await Promise.all([
-                            fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=third_parties`).then((r) => r.json()).catch(() => ({ items: [] })),
-                            fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=document_types`).then((r) => r.json()).catch(() => ({ items: [] })),
-                            fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=periods`).then((r) => r.json()).catch(() => ({ items: [] })),
-                          ]);
-                          const openPeriod = (perRes.items || []).find((p: any) => p.status === 'open') || (perRes.items || [])[0];
-                          setGuidedMeta({
-                            periodId: openPeriod?.id || '',
-                            thirdParties: tpRes.items || [],
-                            documentTypes: dtRes.items || [],
-                            initialCode: vt.code,
-                          });
-                          setShowGuidedModal(true);
-                        }}
-                        style={{ width: '100%', backgroundColor: '#4f46e5', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 12px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        + Registrar {vt.code}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {showGuidedModal && selectedCompanyId && (
-                <GuidedVoucherModal
-                  companyId={selectedCompanyId}
-                  periodId={guidedMeta.periodId}
-                  accounts={pucAccounts}
-                  thirdParties={guidedMeta.thirdParties}
-                  documentTypes={guidedMeta.documentTypes}
-                  initialVoucherCode={guidedMeta.initialCode || 'FV'}
-                  onClose={() => setShowGuidedModal(false)}
-                  onSuccess={() => {
-                    setShowGuidedModal(false);
-                    fetch(`/api/accounting/vouchers?company_id=${selectedCompanyId}`)
-                      .then((r) => r.json())
-                      .then((d) => setVouchers(d.vouchers || []));
-                  }}
-                />
-              )}
-            </div>
-          )}
+          {activeNav === 'voucher_types' && (() => {
+            type CardItem = {
+              code: string;
+              launchCode: string;
+              title: string;
+              subtitle: string;
+              color: string;
+              softBg: string;
+              Icon: React.ElementType;
+            };
 
-          {!['dashboard', 'puc', 'vouchers', 'voucher_types', 'general', 'einvoicing', 'tax_calendar', 'settings'].includes(activeNav) && (
+            const GROUPS: { groupTitle: string; groupDesc: string; accent: string; items: CardItem[] }[] = [
+              {
+                groupTitle: 'Ingresos y Ventas',
+                groupDesc: 'Facturación a clientes, recaudos y entradas de dinero',
+                accent: '#059669',
+                items: [
+                  { code: 'FV', launchCode: 'FV', title: 'Factura de venta', subtitle: 'Vende productos del maestro con IVA y pagos', color: '#059669', softBg: '#ECFDF5', Icon: FilePlus2 },
+                  { code: 'RC', launchCode: 'RC', title: 'Recibo de caja', subtitle: 'Registra pagos, abonos o anticipos de clientes', color: '#2563EB', softBg: '#EFF6FF', Icon: Wallet },
+                  { code: 'CI', launchCode: 'CI', title: 'Comprobante de ingreso', subtitle: 'Otros ingresos y entradas directas a caja o banco', color: '#0D9488', softBg: '#F0FDFA', Icon: ArrowDownLeft },
+                ],
+              },
+              {
+                groupTitle: 'Compras, Gastos y Nómina',
+                groupDesc: 'Causación de proveedores, pagos y obligaciones laborales',
+                accent: '#7C3AED',
+                items: [
+                  { code: 'FC', launchCode: 'FC', title: 'Factura de compra', subtitle: 'Registra compras, gastos e impuestos descontables', color: '#7C3AED', softBg: '#F5F3FF', Icon: ShoppingCart },
+                  { code: 'CE', launchCode: 'CE', title: 'Comprobante de egreso', subtitle: 'Paga facturas de proveedores y salidas de dinero', color: '#D97706', softBg: '#FFFBEB', Icon: ArrowUpRight },
+                  { code: 'NM', launchCode: 'NM', title: 'Nómina', subtitle: 'Causa salarios, prestaciones y seguridad social', color: '#9333EA', softBg: '#FAF5FF', Icon: Users },
+                ],
+              },
+              {
+                groupTitle: 'Notas, Ajustes y Cierre',
+                groupDesc: 'Correcciones sobre facturas, ajustes NIIF y saldos iniciales',
+                accent: '#0284C7',
+                items: [
+                  { code: 'NC', launchCode: 'NC', title: 'Nota crédito', subtitle: 'Devoluciones o descuentos sobre una factura', color: '#E11D48', softBg: '#FFF1F2', Icon: FileText },
+                  { code: 'ND', launchCode: 'ND', title: 'Nota débito', subtitle: 'Mayores valores, intereses o cargos adicionales', color: '#DC2626', softBg: '#FEF2F2', Icon: FileEdit },
+                  { code: 'AJ-NIIF', launchCode: 'AJ-NIIF', title: 'Ajuste contable', subtitle: 'Depreciaciones, provisiones y ajustes NIIF', color: '#0284C7', softBg: '#F0F9FF', Icon: SlidersHorizontal },
+                  { code: 'CD', launchCode: 'AJ-NIIF', title: 'Comprobante de diario', subtitle: 'Asiento contable manual de débitos y créditos', color: '#475569', softBg: '#F1F5F9', Icon: Copy },
+                  { code: 'AP', launchCode: 'AP', title: 'Apertura', subtitle: 'Saldos iniciales al arrancar un período contable', color: '#334155', softBg: '#F1F5F9', Icon: BookOpen },
+                ],
+              },
+            ];
+
+            const openVoucherModal = async (code: string) => {
+              if (!selectedCompanyId) return;
+              const [tpRes, dtRes, perRes] = await Promise.all([
+                fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=third_parties`).then((r) => r.json()).catch(() => ({ items: [] })),
+                fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=document_types`).then((r) => r.json()).catch(() => ({ items: [] })),
+                fetch(`/api/accounting/submodules?company_id=${selectedCompanyId}&type=periods`).then((r) => r.json()).catch(() => ({ items: [] })),
+              ]);
+              const openPeriod = (perRes.items || []).find((p: any) => p.status === 'open') || (perRes.items || [])[0];
+              setGuidedMeta({
+                periodId: openPeriod?.id || '',
+                thirdParties: tpRes.items || [],
+                documentTypes: dtRes.items || [],
+                initialCode: code,
+              });
+              setShowGuidedModal(true);
+            };
+
+            const q = voucherCardSearch.trim().toLowerCase();
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {/* Cabecera con buscador rápido */}
+                <div style={{ ...cardStyle, padding: '20px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+                      ¿Qué comprobante deseas registrar hoy?
+                    </h3>
+                    <p style={{ fontSize: '13.5px', color: '#64748B', margin: '4px 0 0 0' }}>
+                      Elige una operación según el flujo de tu negocio y Brainer te guiará paso a paso.
+                    </p>
+                  </div>
+                  <div style={{ position: 'relative', minWidth: '260px', flex: '0 1 320px' }}>
+                    <Search size={16} color="#94A3B8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                    <input
+                      type="text"
+                      value={voucherCardSearch}
+                      onChange={(e) => setVoucherCardSearch(e.target.value)}
+                      placeholder="Buscar por nombre o código (ej. FV, RC)..."
+                      style={{
+                        width: '100%',
+                        padding: '9px 12px 9px 36px',
+                        fontSize: '13px',
+                        border: '1px solid #CBD5E1',
+                        borderRadius: '10px',
+                        backgroundColor: '#F8FAFC',
+                        color: '#0F172A',
+                        outline: 'none',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Grupos por flujo contable */}
+                {GROUPS.map((group) => {
+                  const filtered = group.items.filter(
+                    (it) =>
+                      !q ||
+                      it.title.toLowerCase().includes(q) ||
+                      it.code.toLowerCase().includes(q) ||
+                      it.subtitle.toLowerCase().includes(q)
+                  );
+                  if (filtered.length === 0) return null;
+
+                  return (
+                    <div key={group.groupTitle} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', paddingLeft: '4px' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: group.accent, display: 'inline-block' }} />
+                        <h4 style={{ fontSize: '14.5px', fontWeight: 700, color: '#1E293B', margin: 0 }}>
+                          {group.groupTitle}
+                        </h4>
+                        <span style={{ fontSize: '12.5px', color: '#64748B' }}>· {group.groupDesc}</span>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '14px' }}>
+                        {filtered.map((item) => {
+                          const IconComponent = item.Icon;
+                          return (
+                            <button
+                              key={item.code}
+                              type="button"
+                              onClick={() => openVoucherModal(item.launchCode)}
+                              style={{
+                                textAlign: 'left',
+                                backgroundColor: '#FFFFFF',
+                                border: '1.5px solid #D1D5DB',
+                                borderRadius: '14px',
+                                padding: '16px 18px',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '15px',
+                                transition: 'border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease',
+                                boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.borderColor = item.color;
+                                e.currentTarget.style.boxShadow = `0 0 0 4px ${item.softBg}, 0 10px 24px rgba(15, 23, 42, 0.09)`;
+                                e.currentTarget.style.transform = 'translateY(-2px)';
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.borderColor = '#D1D5DB';
+                                e.currentTarget.style.boxShadow = '0 1px 2px rgba(15, 23, 42, 0.03)';
+                                e.currentTarget.style.transform = 'translateY(0)';
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: '48px',
+                                  height: '48px',
+                                  minWidth: '48px',
+                                  borderRadius: '12px',
+                                  backgroundColor: item.softBg,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <IconComponent size={24} strokeWidth={2} color={item.color} />
+                              </div>
+
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '3px' }}>
+                                  <span style={{ fontSize: '15.5px', fontWeight: 700, color: '#0F172A' }}>
+                                    {item.title}
+                                  </span>
+                                  <span
+                                    style={{
+                                      fontSize: '11px',
+                                      fontWeight: 700,
+                                      color: item.color,
+                                      backgroundColor: item.softBg,
+                                      padding: '2px 8px',
+                                      borderRadius: '6px',
+                                      fontFamily: 'monospace',
+                                    }}
+                                  >
+                                    {item.code}
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: '13px', color: '#64748B', lineHeight: 1.4 }}>
+                                  {item.subtitle}
+                                </div>
+                              </div>
+
+                              <ChevronRight size={18} color="#94A3B8" style={{ flexShrink: 0 }} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Historial de Comprobantes */}
+                <div style={cardStyle}>
+                  <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: '#0f172a' }}>Historial de Comprobantes</h3>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>{vouchers.length} registro(s)</span>
+                  </div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase' }}>
+                          <th style={{ padding: '10px 16px' }}>Número</th>
+                          <th style={{ padding: '10px 16px' }}>Fecha</th>
+                          <th style={{ padding: '10px 16px' }}>Concepto</th>
+                          <th style={{ padding: '10px 16px', textAlign: 'right' }}>Débito</th>
+                          <th style={{ padding: '10px 16px', textAlign: 'right' }}>Crédito</th>
+                          <th style={{ padding: '10px 16px' }}>Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {vouchers.map((v) => (
+                          <tr key={v.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 16px', fontFamily: 'monospace', fontWeight: 700 }}>{v.voucher_number}</td>
+                            <td style={{ padding: '10px 16px' }}>{v.accounting_date}</td>
+                            <td style={{ padding: '10px 16px' }}>{v.concept}</td>
+                            <td style={{ padding: '10px 16px', textAlign: 'right', fontFamily: 'monospace' }}>
+                              ${Number(v.total_debit).toLocaleString('es-CO')}
+                            </td>
+                            <td style={{ padding: '10px 16px', textAlign: 'right', fontFamily: 'monospace' }}>
+                              ${Number(v.total_credit).toLocaleString('es-CO')}
+                            </td>
+                            <td style={{ padding: '10px 16px', textTransform: 'uppercase', fontSize: '11px', fontWeight: 700 }}>{v.status}</td>
+                          </tr>
+                        ))}
+                        {vouchers.length === 0 && (
+                          <tr>
+                            <td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                              No hay comprobantes registrados aún.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {showGuidedModal && selectedCompanyId && (
+                  <GuidedVoucherModal
+                    companyId={selectedCompanyId}
+                    periodId={guidedMeta.periodId}
+                    accounts={pucAccounts}
+                    thirdParties={guidedMeta.thirdParties}
+                    documentTypes={guidedMeta.documentTypes}
+                    initialVoucherCode={guidedMeta.initialCode || 'FV'}
+                    onClose={() => setShowGuidedModal(false)}
+                    onSuccess={() => {
+                      setShowGuidedModal(false);
+                      fetch(`/api/accounting/vouchers?company_id=${selectedCompanyId}`)
+                        .then((r) => r.json())
+                        .then((d) => setVouchers(d.vouchers || []));
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })()}
+
+          {!['dashboard', 'puc', 'voucher_types', 'general', 'einvoicing', 'tax_calendar', 'settings'].includes(activeNav) && (
             <AccountingSubmoduleView
               moduleKey={activeNav}
               moduleLabel={NAV_ITEMS.find((n) => n.key === activeNav)?.label || activeNav}

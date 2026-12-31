@@ -157,9 +157,67 @@ export default function ShopAlistamientoPage() {
     }
   };
 
+  const singleWarehouseConcentration = useMemo(() => {
+    const items = activeOrder?.shop_order_items || [];
+    if (items.length === 0) return null;
+
+    // Todos los ítems deben tener stock en al menos una bodega
+    const allHaveAnyStock = items.every((it: any) =>
+      (it.stock_by_warehouse || []).some((sw: any) => Number(sw.available || 0) > 0)
+    );
+    if (!allHaveAnyStock) return null;
+
+    // 1. Si todos apuntan actualmente a la misma bodega activa y tienen stock allí
+    const activeIds = new Set<string>();
+    let activeName = '';
+    let allActiveHaveStock = true;
+    for (const it of items) {
+      const currentAlloc = it.allocations?.[0];
+      const whId = currentAlloc?.warehouse_id || it.default_warehouse_id || '';
+      if (!whId) {
+        allActiveHaveStock = false;
+        break;
+      }
+      activeIds.add(whId);
+      activeName = currentAlloc?.warehouse_name || it.default_warehouse_name || 'Bodega';
+      const st = (it.stock_by_warehouse || []).find((s: any) => s.warehouse_id === whId);
+      if (!st || Number(st.available || 0) <= 0) {
+        allActiveHaveStock = false;
+      }
+    }
+    if (allActiveHaveStock && activeIds.size === 1) {
+      return { warehouseId: [...activeIds][0], warehouseName: activeName };
+    }
+
+    // 2. Buscar una única bodega que concentre stock para todas las referencias del pedido
+    const candidateWarehouses = items[0]?.stock_by_warehouse || [];
+    const fullMatch = candidateWarehouses.find((cand: any) =>
+      items.every((it: any) => {
+        const req = Number(it.quantity || 1);
+        const found = (it.stock_by_warehouse || []).find((s: any) => s.warehouse_id === cand.warehouse_id);
+        return Number(found?.available || 0) >= req;
+      })
+    );
+    if (fullMatch) {
+      return { warehouseId: fullMatch.warehouse_id, warehouseName: fullMatch.warehouse_name };
+    }
+
+    const partialMatch = candidateWarehouses.find((cand: any) =>
+      items.every((it: any) => {
+        const found = (it.stock_by_warehouse || []).find((s: any) => s.warehouse_id === cand.warehouse_id);
+        return Number(found?.available || 0) > 0;
+      })
+    );
+    if (partialMatch) {
+      return { warehouseId: partialMatch.warehouse_id, warehouseName: partialMatch.warehouse_name };
+    }
+
+    return null;
+  }, [activeOrder]);
+
   const handleFulfillmentAction = async (
     orderId: string,
-    action: 'send_to_production' | 'reserve_and_transfer',
+    action: 'send_to_production' | 'reserve_and_transfer' | 'reserve_and_transfer_all',
     item: any,
     warehouseId?: string
   ) => {
@@ -171,9 +229,9 @@ export default function ShopAlistamientoPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action,
-          itemId: item.id,
+          itemId: item?.id,
           warehouseId,
-          quantity: Number(item.quantity || 1),
+          quantity: item ? Number(item.quantity || 1) : undefined,
         }),
       });
       const data = await res.json();
@@ -437,6 +495,34 @@ export default function ShopAlistamientoPage() {
                       <strong>{activeStats.collectedUnits} de {activeStats.totalUnits}</strong> unidades recolectadas — <strong>{activeStats.pct}%</strong>
                     </div>
                   </div>
+                  {singleWarehouseConcentration && (
+                    <button
+                      type="button"
+                      disabled={busyId === activeOrder.id}
+                      onClick={() =>
+                        handleFulfillmentAction(
+                          activeOrder.id,
+                          'reserve_and_transfer_all',
+                          null,
+                          singleWarehouseConcentration.warehouseId
+                        )
+                      }
+                      style={{
+                        border: '1px solid #059669',
+                        backgroundColor: '#059669',
+                        color: '#FFFFFF',
+                        borderRadius: '9px',
+                        padding: '0.45rem 0.85rem',
+                        fontSize: '0.74rem',
+                        fontWeight: 800,
+                        cursor: busyId === activeOrder.id ? 'not-allowed' : 'pointer',
+                        opacity: busyId === activeOrder.id ? 0.65 : 1,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      📦 Traslado General ({singleWarehouseConcentration.warehouseName})
+                    </button>
+                  )}
                 </div>
 
                 {/* Escáner de alta velocidad */}
@@ -541,24 +627,41 @@ export default function ShopAlistamientoPage() {
                             >
                               {isExpanded ? 'Ocultar' : 'Cambiar bodega'}
                             </button>
-                            {totalStockAllWh === 0 ? (
+                            {totalStockAllWh <= 0 ? (
                               <button
                                 type="button"
                                 disabled={busyId === activeOrder.id}
                                 onClick={() => handleFulfillmentAction(activeOrder.id, 'send_to_production', it)}
-                                style={{ border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#B91C1C', borderRadius: '5px', padding: '1px 7px', fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
+                                style={{ border: '1px solid #DC2626', backgroundColor: '#FEF2F2', color: '#B91C1C', borderRadius: '5px', padding: '2px 8px', fontSize: '0.68rem', fontWeight: 800, cursor: 'pointer' }}
                               >
-                                🏭 Sin stock · Enviar a Producción
+                                🧵 Sin stock · Enviar a Confeccionar
                               </button>
                             ) : (
-                              <button
-                                type="button"
-                                disabled={busyId === activeOrder.id}
-                                onClick={() => handleFulfillmentAction(activeOrder.id, 'reserve_and_transfer', it, activeWhId)}
-                                style={{ border: '1px solid #A7F3D0', backgroundColor: '#ECFDF5', color: '#065F46', borderRadius: '5px', padding: '1px 7px', fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
-                              >
-                                📦 Apartar y Crear Traslado
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyId === activeOrder.id}
+                                  onClick={() => handleFulfillmentAction(activeOrder.id, 'reserve_and_transfer', it, activeWhId)}
+                                  style={{ border: '1px solid #A7F3D0', backgroundColor: '#ECFDF5', color: '#065F46', borderRadius: '5px', padding: '1px 7px', fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
+                                >
+                                  📦 Apartar y Crear Traslado
+                                </button>
+                                {totalStockAllWh < req && (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === activeOrder.id}
+                                    onClick={() =>
+                                      handleFulfillmentAction(activeOrder.id, 'send_to_production', {
+                                        ...it,
+                                        quantity: req - totalStockAllWh,
+                                      })
+                                    }
+                                    style={{ border: '1px solid #F59E0B', backgroundColor: '#FFFBEB', color: '#B45309', borderRadius: '5px', padding: '1px 7px', fontSize: '0.66rem', fontWeight: 800, cursor: 'pointer' }}
+                                  >
+                                    🧵 Enviar faltante ({req - totalStockAllWh}) a Confeccionar
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </div>

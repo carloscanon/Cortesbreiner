@@ -22,6 +22,20 @@ export interface VoucherTypeParam {
 }
 
 export const VOUCHER_TYPE_PARAMS: Record<string, VoucherTypeParam> = {
+  RC: {
+    code: 'RC',
+    name: 'Recibo de Caja',
+    description: 'Registro vertical de recaudos en efectivo, transferencias, abonos a cartera o anticipos de clientes',
+    blockedPrefixes: [],
+    requiredFields: ['third_party_id'],
+    siigoDocumentType: 'RC',
+    rules: [
+      { lineOrder: 1, roleLabel: 'Caja General / Bancos', accountPrefix: '111005', allowedSide: 'DEBIT', isRequired: true, defaultDescription: 'Ingreso de dinero a banco o caja' },
+      { lineOrder: 2, roleLabel: 'Clientes Nacionales', accountPrefix: '130505', allowedSide: 'CREDIT', isRequired: true, defaultDescription: 'Abono a factura / cartera cliente' },
+      { lineOrder: 3, roleLabel: 'Anticipos de Clientes', accountPrefix: '280505', allowedSide: 'CREDIT', isRequired: false, defaultDescription: 'Anticipo recibido de cliente' },
+      { lineOrder: 4, roleLabel: 'Descuentos Condicionados', accountPrefix: '530535', allowedSide: 'DEBIT', isRequired: false, defaultDescription: 'Descuento por pronto pago' },
+    ],
+  },
   AP: {
     code: 'AP',
     name: 'Comprobante de Apertura',

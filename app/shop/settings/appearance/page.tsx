@@ -15,8 +15,12 @@ import {
   evaluateContrast,
   optimizeContrast
 } from '@/lib/brainer-style-studio';
+import {
+  CarriersProThemeConfig,
+  DEFAULT_CARRIERS_PRO_THEME,
+} from '@/lib/carriers-pro-theme';
 
-type StudioTab = 'gallery' | 'colors' | 'typography' | 'accessibility' | 'versions';
+type StudioTab = 'gallery' | 'colors' | 'typography' | 'accessibility' | 'versions' | 'carriers_pro';
 
 export default function BrainerStyleStudioPage() {
   const [activeTab, setActiveTab] = useState<StudioTab>('gallery');
@@ -27,16 +31,25 @@ export default function BrainerStyleStudioPage() {
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [carriersTheme, setCarriersTheme] = useState<CarriersProThemeConfig>(DEFAULT_CARRIERS_PRO_THEME);
+  const [savingCarriers, setSavingCarriers] = useState(false);
 
   const loadStudio = async () => {
     try {
-      const res = await fetch('/api/shop/style-studio');
+      const [res, prefRes] = await Promise.all([
+        fetch('/api/shop/style-studio'),
+        fetch('/api/shop/preferences'),
+      ]);
       const data = await res.json();
       if (data.ok) {
         setTemplates(data.templates || PROTECTED_TEMPLATES);
         setVersions(data.versions || []);
         if (data.activeTemplateId) setSelectedTemplateId(data.activeTemplateId);
         if (data.activeTokens) setDraftTokens(data.activeTokens);
+      }
+      const prefData = await prefRes.json();
+      if (prefData?.ok && prefData.preferences?.carriers_pro_theme) {
+        setCarriersTheme({ ...DEFAULT_CARRIERS_PRO_THEME, ...prefData.preferences.carriers_pro_theme });
       }
     } catch {}
   };
@@ -56,6 +69,26 @@ export default function BrainerStyleStudioPage() {
   const handleOptimizeContrast = () => {
     setDraftTokens(prev => optimizeContrast(prev));
     setMsg({ type: 'ok', text: 'Contraste optimizado automáticamente para cumplir WCAG 2.2 AA.' });
+  };
+
+  const handleSaveCarriersTheme = async (nextConfig = carriersTheme) => {
+    setSavingCarriers(true);
+    setMsg(null);
+    try {
+      const res = await fetch('/api/shop/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { carriers_pro_theme: nextConfig } }),
+      });
+      const d = await res.json();
+      if (!d.ok) throw new Error(d.error || 'Error guardando colores');
+      window.dispatchEvent(new CustomEvent('brainer-carriers-theme-updated', { detail: nextConfig }));
+      setMsg({ type: 'ok', text: 'Colores de Transportadoras Pro guardados en Administración.' });
+    } catch (e: any) {
+      setMsg({ type: 'err', text: e.message });
+    } finally {
+      setSavingCarriers(false);
+    }
   };
 
   const handlePublish = async () => {
@@ -213,6 +246,7 @@ export default function BrainerStyleStudioPage() {
               { id: 'typography', label: 'Tipografía y Estructura' },
               { id: 'accessibility', label: `WCAG AA (${contrast.isValidAA ? 'OK' : 'Alerta'})` },
               { id: 'versions', label: 'Versiones' },
+              { id: 'carriers_pro', label: 'Transportadoras Pro' },
             ].map(t => (
               <button
                 key={t.id}
@@ -229,6 +263,74 @@ export default function BrainerStyleStudioPage() {
               </button>
             ))}
           </div>
+
+          {activeTab === 'carriers_pro' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                Parametriza los colores de textos, líneas, bordes y botones para el módulo <strong>Transportadoras Pro</strong> (`/shop/carriers-pro`).
+              </div>
+
+              <label style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                Modo por defecto:
+                <select
+                  value={carriersTheme.defaultMode}
+                  onChange={(e) => setCarriersTheme((p) => ({ ...p, defaultMode: e.target.value as 'dark' | 'light' }))}
+                  style={{ padding: '0.38rem 0.6rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.78rem', fontWeight: 700 }}
+                >
+                  <option value="dark">Oscuro (Command Center)</option>
+                  <option value="light">Blanco (Claro)</option>
+                </select>
+              </label>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '0.65rem' }}>
+                {[
+                  { key: 'darkText', label: 'Texto principal (Oscuro)' },
+                  { key: 'darkSubText', label: 'Texto secundario (Oscuro)' },
+                  { key: 'darkLineColor', label: 'Líneas y bordes (Oscuro)' },
+                  { key: 'darkButtonBg', label: 'Fondo botones (Oscuro)' },
+                  { key: 'darkButtonText', label: 'Texto botones (Oscuro)' },
+                  { key: 'lightText', label: 'Texto principal (Blanco)' },
+                  { key: 'lightSubText', label: 'Texto secundario (Blanco)' },
+                  { key: 'lightLineColor', label: 'Líneas y bordes (Blanco)' },
+                  { key: 'accentColor', label: 'Color de acento / ruta' },
+                ].map((f) => (
+                  <label key={f.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.65rem', borderRadius: '9px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', fontSize: '0.74rem', fontWeight: 700 }}>
+                    <span>{f.label}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <code style={{ fontSize: '0.68rem' }}>{(carriersTheme as any)[f.key]}</code>
+                      <input
+                        type="color"
+                        value={(carriersTheme as any)[f.key]}
+                        onChange={(e) => setCarriersTheme((p) => ({ ...p, [f.key]: e.target.value }))}
+                        style={{ width: '28px', height: '24px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+                      />
+                    </span>
+                  </label>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={savingCarriers}
+                  onClick={() => handleSaveCarriersTheme(carriersTheme)}
+                  style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: 'none', backgroundColor: '#80082E', color: '#FFFFFF', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  {savingCarriers ? 'Guardando...' : 'Guardar Colores de Transportadoras Pro'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCarriersTheme(DEFAULT_CARRIERS_PRO_THEME);
+                    handleSaveCarriersTheme(DEFAULT_CARRIERS_PRO_THEME);
+                  }}
+                  style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#FFFFFF', color: '#0f172a', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Restaurar por Defecto
+                </button>
+              </div>
+            </div>
+          )}
 
           {activeTab === 'gallery' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '0.75rem' }}>

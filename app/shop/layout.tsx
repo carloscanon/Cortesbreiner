@@ -58,6 +58,7 @@ const SHOP_DOMAINS: NavDomain[] = [
       { href: '/shop/picking', label: 'Alistamiento', icon: ClipboardList, badgeKey: 'allocated' },
       { href: '/shop/packing', label: 'Empacado', icon: PackageCheck, badgeKey: 'packing' },
       { href: '/shop/carriers', label: 'Transportadoras', icon: Truck },
+      { href: '/shop/carriers-pro', label: 'Transportadoras Pro', icon: Truck },
       { href: '/shop/shipping', label: 'Despachos', icon: Send, badgeKey: 'readyToShip' },
     ]
   },

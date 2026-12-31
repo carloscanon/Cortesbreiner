@@ -99,8 +99,8 @@ export async function POST(req: Request) {
               totalTaxSet { shopMoney { amount } }
               totalShippingPriceSet { shopMoney { amount } }
               totalPriceSet { shopMoney { amount } }
-              customer { id firstName lastName email }
-              shippingAddress { city province country }
+              customer { id firstName lastName email phone }
+              shippingAddress { name address1 address2 city province country phone }
               lineItems(first: 50) {
                 edges {
                   node {
